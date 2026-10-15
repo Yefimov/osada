@@ -50,6 +50,7 @@ internal object HangarDialog {
         container: GameUnit,
     ) {
         close()
+        if (!ui.game.acceptsOrders) return
         val body = byId("mainbody") ?: return
         val shade = addTag(body, "div")
         shade.id = SHADE_ID

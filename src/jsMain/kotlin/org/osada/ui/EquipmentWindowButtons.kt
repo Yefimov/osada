@@ -26,6 +26,8 @@ internal class EquipmentWindowButtons(
         if (map == null || player == null || eqUserSel == null) return
         when {
             action == "changecountry" -> onChangeCountry(eqUserSel)
+            // Browsing stays open; spending does not until the battle is released (`acceptsOrders`).
+            !ui.game.acceptsOrders -> Unit
             // In a room every HQ decision is an order for the host, whose snapshot then refreshes
             // this window; changing only this copy was overwritten by the next one.
             OsadaMultiplayer.active -> HostHqOrders.send(action, map, player, eqUserSel)

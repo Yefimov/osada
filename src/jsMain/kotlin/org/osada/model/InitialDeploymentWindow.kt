@@ -23,3 +23,13 @@ internal fun GameMap.firstPlayableTurn(player: Player): Int {
     val skipped = scenario?.skipFirstTurn == true && getPlayers().firstOrNull()?.id == player.id
     return if (skipped) 2 else 1
 }
+
+/**
+ * The [player]'s core formations still in the tray while their opening deployment window is open,
+ * or 0 outside it. End Turn asks before leaving any of them there (`EndTurnFlow`): with nothing on
+ * the map the ready-units confirm counts 0 and never fires, so one click gave the enemy a free turn
+ * against an empty deployment zone (Operation Bagration, 2026-10-15). Outside the window, formations
+ * bought and waiting in the tray are routine and are not asked about.
+ */
+internal fun GameMap.reserveAtOpening(player: Player): Int =
+    if (isInitialDeploymentWindow(player)) player.getCoreUnitList().count { !it.isDeployed } else 0

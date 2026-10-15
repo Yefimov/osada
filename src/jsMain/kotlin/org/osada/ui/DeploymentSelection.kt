@@ -101,6 +101,7 @@ internal object DeploymentSelection {
         row: Int,
         col: Int,
     ): Boolean {
+        if (!ui.game.acceptsOrders) return false
         val map = ui.game.scenario?.map ?: return false
         val player = map.currentPlayer ?: return false
         val eqUserSel = byId("eqUserSel")?.asDynamic() ?: return false

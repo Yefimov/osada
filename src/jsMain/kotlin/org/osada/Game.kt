@@ -83,6 +83,17 @@ class Game {
      * map and End Turn stayed live under them.
      */
     internal val battleSettled: Boolean get() = gameEnded || continueCampaignFlag || awaitingOutcomeAnswer
+
+    /**
+     * The player may give orders: the battle has been released to them and is not settled. BEGIN
+     * closes the briefing at once, but the battle is released only once the map has finished
+     * loading (`UI.releaseToBattle`), and the top bar was live in between: one End Turn click there
+     * ended turn 1 before the player had control -- on a deployment mission with nothing on the map,
+     * without even the ready-units confirm (Operation Bagration, reported 2026-10-15). The same gap
+     * opens when a seen briefing is skipped while the map is still drawing.
+     */
+    internal val acceptsOrders: Boolean get() = gameStarted && !openingPending && !battleSettled
+
     internal var auxiliaryScenarioUnitsFlag: Boolean = false
     internal var buildCoreUnitsFlag: Boolean = false
 
@@ -116,6 +127,12 @@ class Game {
     private var pendingScenarioBriefingEnabled: Boolean = true
 
     companion object {
+        /** [acceptsOrders] of the running game, for the order entry points that reach it through
+         *  [GameHolder] rather than a `UI`: every purchase, upgrade, sale, refit, attachment,
+         *  deployment, unit action and hangar order checks it, not only End Turn and the map. A
+         *  purchase made in the opening gap also went into the Restart Mission checkpoint. */
+        internal fun ordersOpen(): Boolean = GameHolder.instance?.acceptsOrders == true
+
         internal const val END_TURN_INFO_DELAY_MS = 2500
 
         // camelCase kept (not SCREAMING_SNAKE_CASE) because `Game` is @JsExport: this constant

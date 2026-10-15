@@ -87,9 +87,11 @@ internal object ReserveRefitPresenter {
         button.setAttribute("aria-label", button.title)
         button.onclick = { e: MouseEvent ->
             e.stopPropagation() // must not select the card out from under the rebuild below
-            val applied = ReserveRefit.refit(player, unit)
-            announce(applied.strengthPoints, applied.strengthCost, unaffordable = 0)
-            refresh(ui, unit.unitData(true).uclass)
+            if (org.osada.Game.ordersOpen()) {
+                val applied = ReserveRefit.refit(player, unit)
+                announce(applied.strengthPoints, applied.strengthCost, unaffordable = 0)
+                refresh(ui, unit.unitData(true).uclass)
+            }
         }
     }
 
@@ -97,6 +99,7 @@ internal object ReserveRefitPresenter {
         ui: UI,
         player: Player,
     ) {
+        if (!org.osada.Game.ordersOpen()) return
         val summary = ReserveRefit.refitAll(player)
         announce(summary.strengthRestored, summary.prestigeSpent, summary.unitsUnaffordable)
         refresh(ui, byId("eqUserSel")?.asDynamic()?.eqclass as? Int ?: 0)

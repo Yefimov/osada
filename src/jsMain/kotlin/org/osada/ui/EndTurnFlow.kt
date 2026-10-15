@@ -7,6 +7,7 @@ import org.osada.UnitClass
 import org.osada.i18n.I18n
 import org.osada.model.getCountriesBySide
 import org.osada.model.getUnits
+import org.osada.model.reserveAtOpening
 import org.osada.multiplayer.client.OsadaMultiplayer
 import org.osada.multiplayer.command.EndPlayerTurn
 import org.osada.showStandaloneTimedOutcome
@@ -42,14 +43,35 @@ internal class EndTurnFlow(
      */
     fun onEndTurnClick() {
         val map = ui.game.scenario?.map
-        if (map == null || map.currentPlayer?.type != PlayerType.HUMAN_LOCAL) return
-        if (ui.game.waitUIAnimation || ui.game.battleSettled) return
+        val humanTurn = map?.currentPlayer?.type == PlayerType.HUMAN_LOCAL
+        val canOrder = ui.game.acceptsOrders && !ui.game.waitUIAnimation
+        if (map == null || !humanTurn || !canOrder) return
+        if (confirmLeavingReserve(map)) return
         val n = readyUnitNavigator.fullyReadyCount()
         if (n == 0 || !uiSettings.confirmEndTurn || MobileLayoutController.isPhonePortrait) {
             performEndTurn()
         } else {
             showEndTurnConfirm(n)
         }
+    }
+
+    /**
+     * An opening deployment turn that would end with the army still in reserve asks first
+     * (`GameMap.reserveAtOpening`), whatever the ready-units count or the `confirmEndTurn`
+     * preference says. True while the card is up.
+     */
+    private fun confirmLeavingReserve(map: org.osada.model.GameMap): Boolean {
+        val inReserve = map.currentPlayer?.let { map.reserveAtOpening(it) } ?: 0
+        if (inReserve == 0) return false
+        ConfirmCard.open(
+            I18n.t("hud.end_turn.reserve_confirm.title"),
+            I18n.plural("hud.end_turn.reserve_confirm.body", inReserve),
+            I18n.t("hud.end_turn.reserve_confirm.confirm"),
+        ) {
+            cancelEndTurnConfirm()
+            performEndTurn()
+        }
+        return true
     }
 
     /** Inline (no-modal) confirm: the button morphs into "N can still act. End turn? ✓ ✗" for ~3s. */

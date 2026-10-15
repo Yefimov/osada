@@ -1427,6 +1427,12 @@
     "one": "{count} unit hasn't acted. End turn?",
     "other": "{count} units haven't acted. End turn?"
   },
+  "hud.end_turn.reserve_confirm.title": "Units still in reserve",
+  "hud.end_turn.reserve_confirm.body": {
+    "one": "{count} unit is still in reserve and not deployed. The enemy will move next. End the turn anyway?",
+    "other": "{count} units are still in reserve and not deployed. The enemy will move next. End the turn anyway?"
+  },
+  "hud.end_turn.reserve_confirm.confirm": "End turn",
   "hud.end_turn.confirm_yes.help": "Confirm — end the turn",
   "hud.end_turn.help": "End the current side’s turn. If confirmation is enabled, you will be warned about units that have not acted.",
   "hud.end_turn.label": "End turn",

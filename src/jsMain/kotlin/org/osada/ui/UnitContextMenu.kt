@@ -111,7 +111,7 @@ internal class UnitContextMenu(
     ) {
         val map = ui.game.scenario?.map
         val pos = unit.getPos()
-        if (map == null || pos == null) return
+        if (map == null || pos == null || !ui.game.acceptsOrders) return
         val sentToHost = OsadaMultiplayer.active && routeToHost(action, unit, pos)
         if (!sentToHost && action == "withdraw") ui.withdrawToTray(map, unit, pos)
         // Landing takes the formation off the map, and the hangar window takes over from the strip.

@@ -64,6 +64,7 @@ internal object AttachmentPickerPresenter {
         player: Player,
         onChanged: () -> Unit,
     ) {
+        if (!org.osada.Game.ordersOpen()) return
         val mainBody = byId("mainbody") ?: return
         close()
         val box = addTag(mainBody, "div")
