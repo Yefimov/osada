@@ -7,13 +7,28 @@ internal object CampaignContentLocalization {
     private val localizedCampaigns =
         setOf(
             "062d",
+            "acampdf2",
+            "aljf",
+            "camp6",
             "camp6bn4",
             "camp6bn5",
+            "camp6bn8",
             "camp6bn9",
+            "ccampdfc",
             "forward",
+            "ga4",
+            "gce",
+            "ncampdfn",
             "novemberrevolution",
+            "nvc",
+            "polsov",
+            "rcampdfr",
             "reddestiny",
             "rhu",
+            "rsoc",
+            "simpob",
+            "spa",
+            "volarm",
         )
 
     private fun stem(file: String?): String = file?.substringBeforeLast('.')?.lowercase().orEmpty()
