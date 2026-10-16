@@ -68,7 +68,7 @@ class Game {
 
     /** The pause menu covers the battle (`ui/PauseMenu`): no AI action, scripted turn or mission
      *  transition starts under it. A networked room is not paused by one player's menu. */
-    private val pausedByMenu: Boolean
+    internal val pausedByMenu: Boolean
         get() =
             org.osada.ui.PauseMenu
                 .isPausing() &&
@@ -91,8 +91,11 @@ class Game {
      * ended turn 1 before the player had control -- on a deployment mission with nothing on the map,
      * without even the ready-units confirm (Operation Bagration, reported 2026-10-15). The same gap
      * opens when a seen briefing is skipped while the map is still drawing.
+     *
+     * Nor while the pause menu or Settings covers a solo battle: the turn loop was paused there but
+     * the unit hotkeys still reached the chips behind Settings (game-logic audit GL-03).
      */
-    internal val acceptsOrders: Boolean get() = gameStarted && !openingPending && !battleSettled
+    internal val acceptsOrders: Boolean get() = gameStarted && !openingPending && !battleSettled && !pausedByMenu
 
     internal var auxiliaryScenarioUnitsFlag: Boolean = false
     internal var buildCoreUnitsFlag: Boolean = false

@@ -52,6 +52,9 @@ internal object RegionalSupply {
     const val CRAWL_COST = 5
     private const val PERCENT = 100
 
+    /** A [costField] entry with no source within [MAX_USEFUL_COST]. */
+    const val NO_ROUTE = Int.MAX_VALUE
+
     /** Beyond this route cost only the emergency floor is left, so the search stops there. */
     const val MAX_USEFUL_COST: Int = FULL_ACCESS_COST + (PERCENT - EMERGENCY_PERCENT) / FADE_PERCENT_PER_COST
 
@@ -122,6 +125,64 @@ internal object RegionalSupply {
         return found
     }
 
+    /**
+     * [routeCost] for every hex at once, as seen by [side]: entry `row * cols + col` is the cost a
+     * ground formation of [side] standing there would pay to reach its nearest source, or
+     * [NO_ROUTE] when none is within [MAX_USEFUL_COST]. The map overlay's field
+     * (`ui/SupplyAreaOverlay`).
+     *
+     * The same search run backwards: one Dijkstra seeded at every source, where stepping from a hex
+     * to its neighbour charges what [routeCost] charges for entering that hex, priced by the same
+     * [stepCost] against the same known enemies. A formation's own hex is free and the hex it
+     * enters next is paid for, so the two agree hex for hex (`RegionalSupplyTest` pins that); this
+     * one touches each hex once instead of searching again per formation.
+     */
+    fun costField(
+        map: GameMap,
+        side: Int,
+    ): IntArray {
+        val grid = map.map ?: return IntArray(0)
+        val field = IntArray(map.rows * map.cols) { NO_ROUTE }
+        val enemies = knownEnemyCells(map, side)
+        val queue = MinQueue()
+        sourceCells(map, side).forEach { cell ->
+            field[cell] = 0
+            queue.push(0, cell)
+        }
+        while (queue.isNotEmpty()) {
+            val (cost, cell) = queue.pop()
+            val row = cell / map.cols
+            val col = cell % map.cols
+            // A hex a column cannot enter, or a known enemy holds, carries nothing onwards; a
+            // formation standing on it still has its own value.
+            val settled = cost <= field[cell] && cell !in enemies
+            val step = if (settled) stepCost(grid[row][col], enemies, map, row, col) else null
+            val total = step?.let { cost + it }
+            if (total != null && total <= MAX_USEFUL_COST) {
+                HexGeometry.getAdjacent(row, col).forEach { from ->
+                    val inside = from.row in 0 until map.rows && from.col in 0 until map.cols
+                    val fromKey = key(map, from.row, from.col)
+                    if (inside && total < field[fromKey]) {
+                        field[fromKey] = total
+                        queue.push(total, fromKey)
+                    }
+                }
+            }
+        }
+        return field
+    }
+
+    /** Every hex that feeds [side] ([isSource]), as `row * cols + col` keys. */
+    private fun sourceCells(
+        map: GameMap,
+        side: Int,
+    ): List<Int> {
+        val grid = map.map ?: return emptyList()
+        return (0 until map.rows * map.cols).filter { cell ->
+            isSource(map, grid[cell / map.cols][cell % map.cols], side)
+        }
+    }
+
     @Suppress("LongParameterList")
     private fun relax(
         map: GameMap,
@@ -187,7 +248,7 @@ internal object RegionalSupply {
     }
 
     /** Hexes held by enemy ground formations [side] can see and that exert a zone of control. */
-    private fun knownEnemyCells(
+    internal fun knownEnemyCells(
         map: GameMap,
         side: Int,
     ): Set<Int> =

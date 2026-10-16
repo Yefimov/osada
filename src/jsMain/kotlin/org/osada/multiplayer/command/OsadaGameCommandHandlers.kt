@@ -300,7 +300,7 @@ class OsadaGameCommandApplier(
             if (!game.gameEnded) {
                 map.executeAttack(unit, target)
                 map.updateUnitList()
-                map.getEliminationWinner()?.let(game::handleMoveVictory)
+                map.getEliminationWinner()?.let { game.handleMoveVictory(it, EndGameType.NO_ENEMY_LEFT) }
             }
         }
         unit.isSurprised = false
@@ -340,7 +340,7 @@ class OsadaGameCommandApplier(
                 requireUnit(map, command.defenderUnitId),
             )
         map.updateUnitList()
-        map.getEliminationWinner()?.let(game::handleMoveVictory)
+        map.getEliminationWinner()?.let { game.handleMoveVictory(it, EndGameType.NO_ENEMY_LEFT) }
         if (!game.gameEnded && (outcome.retreat != null || outcome.result.evasion != null)) {
             game.evaluateScenarioEvents()
         }

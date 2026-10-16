@@ -1,5 +1,6 @@
 package org.osada.ui
 
+import org.osada.EndGameType
 import org.osada.LeaderType
 import org.osada.PlayerType
 import org.osada.evaluateScenarioEvents
@@ -44,7 +45,7 @@ internal class AttackResultPresenter(
         if (attacker.destroyed || defender.destroyed) {
             map?.updateUnitList()
         }
-        map?.getEliminationWinner()?.let(ui.game::handleMoveVictory)
+        map?.getEliminationWinner()?.let { ui.game.handleMoveVictory(it, EndGameType.NO_ENEMY_LEFT) }
 
         showCombatBounceTexts(result, attackerPos, defenderPos)
         logCombatToHud(attacker, defender, result, defenderPos)

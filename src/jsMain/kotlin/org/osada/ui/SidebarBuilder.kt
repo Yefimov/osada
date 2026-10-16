@@ -39,6 +39,10 @@ internal object SidebarBuilder {
             GameHolder.instance?.ui?.mainMenuButton("firerange")
         }
 
+        byId("supplyarea")?.onclick = { _: org.w3c.dom.events.MouseEvent ->
+            GameHolder.instance?.ui?.mainMenuButton("supplyarea")
+        }
+
         refreshLocalization()
 
         val sidebar = byId("osada-sidebar")
@@ -69,6 +73,8 @@ internal object SidebarBuilder {
             textContent = I18n.t("hud.sidebar.fire_range.label")
             title = I18n.t("hud.sidebar.fire_range.help")
         }
+        // Also shows or hides the button by the rule and fills the legend, if there is one yet.
+        SupplyAreaLegend.refreshLocalization()
         byId("osadaSideToggle")?.title = I18n.t("hud.sidebar.collapse.help")
         byId("osadaDrawerClose")?.apply {
             val label = I18n.t("mobile.drawer.close.label")

@@ -2134,3 +2134,51 @@ body.osada-layout-phone .osada-transport-pool {
 body.osada-layout-phone .osada-transport-pool__name {
     display: none;
 }
+
+/* The drawer's view toggles stay ONE row on a phone. Five of them (Supply appears while the
+ * `regional_supply` rule is on) do not fit 360px, and a second row would take its height from the
+ * already tight panels below at 375px tall. The row scrolls sideways instead, and the close X stays
+ * pinned at its right edge over whatever scrolls under it. */
+body.osada-layout-phone .osada-sb-toggles {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+    /* Scrolling a toggle into view stops it clear of the pinned X. */
+    scroll-padding-inline-end: calc(var(--osada-touch-target-min) + 16px);
+}
+
+body.osada-layout-phone .osada-sb-toggles::-webkit-scrollbar {
+    display: none;
+}
+
+body.osada-layout-phone .osada-sb-toggle {
+    flex: 0 0 auto;
+}
+
+body.osada-layout-phone .osada-sb-toggles .osada-drawer-close {
+    position: sticky;
+    right: 0;
+    background-color: var(--osada-metal-800, #16181c);
+    box-shadow: -10px 0 8px -2px var(--osada-metal-800, #16181c);
+}
+
+/* Supply-area legend (`ui/SupplyAreaLegend`): under the mobile top bar, inside the safe area. The
+ * phone keeps only the keys and the selected unit's line -- the note's wording is in the Supply
+ * button's help and the manual, and at 667x375 every row of map counts. */
+body.osada-layout-phone .osada-supply-legend,
+body.osada-layout-tablet .osada-supply-legend {
+    top: calc(var(--osada-safe-top) + var(--osada-mobile-topbar-h) + 8px);
+    left: calc(var(--osada-safe-left) + 8px);
+}
+
+body.osada-layout-phone .osada-supply-legend {
+    max-width: min(230px, calc(100vw - var(--osada-safe-left) - var(--osada-safe-right) - 16px));
+    padding: 4px 7px;
+    font-size: 10px;
+}
+
+body.osada-layout-phone .osada-supply-legend__note {
+    display: none;
+}

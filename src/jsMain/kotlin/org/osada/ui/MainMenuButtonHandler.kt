@@ -25,6 +25,7 @@ internal class MainMenuButtonHandler(
             "hex" -> onHexButton()
             "arty" -> onArtilleryButton(map)
             "firerange" -> FireRangeOverlay.toggle(ui)
+            "supplyarea" -> SupplyAreaOverlay.toggle(ui)
             "zoom" -> {
                 ui.toggleStrategicZoom()
                 ui.render.render()

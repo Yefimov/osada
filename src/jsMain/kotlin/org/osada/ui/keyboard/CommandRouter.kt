@@ -6,8 +6,10 @@ import org.osada.ui.ConfirmCard
 import org.osada.ui.HeroDeskPresenter
 import org.osada.ui.HeroPromotionPresenter
 import org.osada.ui.ModalPickers
+import org.osada.ui.PauseMenu
 import org.osada.ui.UI
 import org.osada.ui.UIBuilder
+import org.osada.ui.byId
 import org.osada.ui.isScenarioBriefingVisible
 import org.osada.ui.isVisible
 import org.w3c.dom.HTMLElement
@@ -109,6 +111,9 @@ internal object CommandRouter {
             ControlsCard.isOpen() -> ControlsCard.close()
             // With its answer: the card's own Escape listener never runs once this one closed it.
             ConfirmCard.isOpen() -> ConfirmCard.cancel()
+            // Settings hides #startmenu, so Escape fell through `handleGlobalEscape` to its last
+            // branch and opened the pause menu as well. Done is its only way out (it applies them).
+            isVisible("smSettings") -> byId("smSetOkBut")?.click()
             else -> return false
         }
         return true
@@ -147,7 +152,9 @@ internal object CommandRouter {
             ModalPickers.isOpen() -> Scope.CLOSE_ONLY
             CommanderRosterPresenter.isOpen() -> Scope.CLOSE_ONLY
             HeroDeskPresenter.isOpen() -> Scope.CLOSE_ONLY
-            isVisible("startmenu") -> Scope.CLOSE_ONLY
+            // The pause menu AND Settings, which hides #startmenu while it is up: checking the menu
+            // alone left Settings in GAMEPLAY scope, so S pressed the supply chip behind it (GL-03).
+            PauseMenu.isPausing() -> Scope.CLOSE_ONLY
             isVisible("equipment") -> Scope.PANEL
             else -> Scope.GAMEPLAY
         }

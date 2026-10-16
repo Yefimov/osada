@@ -77,6 +77,7 @@ object CommandCatalog {
     const val HEX_GRID = "hex_grid"
     const val ARTILLERY_RANGE = "artillery_range"
     const val FIRE_RANGE = "fire_range"
+    const val SUPPLY_AREA = "supply_area"
     const val MAP_LABELS = "map_labels"
     const val STRATEGIC_MAP = "strategic_map"
     const val ZOOM_IN = "zoom_in"
@@ -120,6 +121,9 @@ object CommandCatalog {
             GameCommand(ARTILLERY_RANGE, CommandGroup.MAP, listOf(ShortcutBinding("F", code = "KeyF"))),
             // OG binds Ctrl+R, which is the browser's reload: G ("gun reach") instead.
             GameCommand(FIRE_RANGE, CommandGroup.MAP, listOf(ShortcutBinding("G", code = "KeyG"))),
+            // Q for quartermaster: S is the unit's own Supply order. A no-op while the
+            // `regional_supply` rule is off, like the hidden button it presses.
+            GameCommand(SUPPLY_AREA, CommandGroup.MAP, listOf(ShortcutBinding("Q", code = "KeyQ"))),
             GameCommand(MAP_LABELS, CommandGroup.MAP, listOf(ShortcutBinding("L", code = "KeyL"))),
             GameCommand(STRATEGIC_MAP, CommandGroup.MAP, listOf(ShortcutBinding("Z", code = "KeyZ"))),
             GameCommand(

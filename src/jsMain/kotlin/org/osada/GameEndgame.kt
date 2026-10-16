@@ -26,6 +26,7 @@ import org.osada.scenario.removeReinforcement
 import org.osada.ui.HudLog
 import org.osada.ui.MessageDialogs
 import org.osada.ui.UIBuilder
+import org.osada.ui.briefing.discardForTeardown
 import org.osada.ui.handleReinforcementDeployment
 import org.osada.ui.mainMenuButton
 import org.osada.ui.message
@@ -33,36 +34,33 @@ import org.osada.ui.showAlert
 import org.osada.ui.showCampaignEnd
 
 /**
- * Handles the end-of-scenario victory condition triggered by capturing
- * all objectives during a move. Called from the move-animation callback.
+ * Ends the scenario in [winningSide]'s favour: all objectives captured on a move, an extended
+ * condition met, or (with [reason] `NO_ENEMY_LEFT`) the other side eliminated in combat. Called from
+ * the move and attack completions, which can finish after the player has opened the pause menu.
+ *
+ * A result that arrives under the menu is decided now -- `gameEnded` stops every later check and
+ * order -- but presented only when the player returns to the battle (`PauseMenu.deferResult`): its
+ * message used to open over the menu (game-logic audit GL-02, 2026-10-15).
  */
-fun Game.handleMoveVictory(winningSide: Int) {
+fun Game.handleMoveVictory(
+    winningSide: Int,
+    reason: EndGameType = EndGameType.MOVE_CAPTURE,
+) {
     if (gameEnded) return
-    val outcome = scenario?.checkVictory() ?: return
-    if (campaign != null) {
-        val isHumanWin = campaignPlayer?.side == winningSide
-        if (isHumanWin) {
-            continueCampaign(outcome, EndGameType.MOVE_CAPTURE)
-        } else {
-            continueCampaign("lose", EndGameType.MOVE_CAPTURE)
+    // The tier the WINNER earned: an elimination can end the battle on the loser's turn.
+    val outcome = scenario?.checkVictory(winningSide) ?: return
+    when {
+        pausedByMenu -> {
+            gameEnded = true
+            org.osada.ui.PauseMenu.deferResult {
+                gameEnded = false
+                handleMoveVictory(winningSide, reason)
+            }
         }
-    } else {
-        gameEnded = true
-        val currentType = scenario?.map?.currentPlayer?.type
-        val title =
-            if (currentType == PlayerType.HUMAN_LOCAL) {
-                localizedOutcomeName(outcome)
-            } else {
-                I18n.t("game.outcome.lose")
-            }
-        val message =
-            if (currentType == PlayerType.HUMAN_LOCAL) {
-                I18n.t("game.scenario.victory.body")
-            } else {
-                I18n.t("game.scenario.defeat.objectives.body")
-            }
-        UIBuilder.message(title, message) {
-            ui?.mainMenuButton("options")
+        campaign != null -> continueCampaign(if (campaignPlayer?.side == winningSide) outcome else "lose", reason)
+        else -> {
+            gameEnded = true
+            showStandaloneResult(winningSide, outcome, reason)
         }
     }
 }
@@ -333,6 +331,12 @@ fun Game.cleanup() {
     // #mainbody that no teardown touched. That is how a Frigate's hero announcement from N_Kiel
     // opened on Willhelmshafen turn 1.
     HeroCampaign.discardPendingAnnouncements()
+    // A result held under the pause menu, and a briefing still loading its translations, belong to
+    // the battle being torn down: neither may open over whatever is loaded next (audit GL-02/GL-04).
+    org.osada.ui.PauseMenu
+        .discardDeferredResult()
+    org.osada.ui.briefing.ScenarioBriefingController
+        .discardForTeardown()
     MessageDialogs.clearDynamicMessages()
     discardBattleQuestions()
     state?.clear()
@@ -340,7 +344,7 @@ fun Game.cleanup() {
     scenario = null
 }
 
-private fun localizedOutcomeName(outcome: String): String =
+internal fun localizedOutcomeName(outcome: String): String =
     when (outcome) {
         "lose" -> I18n.t("game.outcome.lose")
         "victory" -> I18n.t("game.outcome.victory")

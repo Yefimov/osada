@@ -48,6 +48,7 @@ internal object CommandExecutor {
             CommandCatalog.HEX_GRID to "hex",
             CommandCatalog.ARTILLERY_RANGE to "arty",
             CommandCatalog.FIRE_RANGE to "firerange",
+            CommandCatalog.SUPPLY_AREA to "supplyarea",
             CommandCatalog.STRATEGIC_MAP to "zoom",
             CommandCatalog.EQUIPMENT to "buy",
             CommandCatalog.INSPECTOR to "inspectunit",

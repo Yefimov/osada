@@ -115,4 +115,61 @@ class RegionalSupplyTest : OgRulesTestHarness() {
         assertTrue(regional < local, "cut off: $regional against $local")
         assertEquals(RegionalSupply.EMERGENCY_PERCENT, SupplyContextRules.getSupplyContext(map, unit).regionalPercent)
     }
+
+    /** The map overlay's whole-map field must say, hex for hex, what the per-formation search says
+     *  -- on mixed terrain, with roads, impassable water, both sides' cities and known enemies. */
+    @Test
+    fun theWholeMapFieldAgreesWithTheRouteOfAFormationOnEveryHex() {
+        val map = world()
+        GameHolder.instance = holderFor(map)
+        val terrains =
+            listOf(
+                TerrainType.CLEAR,
+                TerrainType.FOREST,
+                TerrainType.SWAMP,
+                TerrainType.HILL,
+                TerrainType.MOUNTAIN,
+                TerrainType.OCEAN,
+                TerrainType.CLEAR,
+                TerrainType.CLEAR,
+            )
+        var seed = 17
+        for (r in 0 until map.rows) {
+            for (c in 0 until map.cols) {
+                seed = (seed * 1103 + 12345) % 65536
+                map.map!![r][c].terrain = terrains[seed % terrains.size].value
+                if (seed % 5 == 0) map.map!![r][c].road = 1
+            }
+        }
+        city(map, 1, 6)
+        city(map, 6, 1)
+        city(map, 3, 3, ownerId = hostile.id)
+        place(map, infantryEqid, 4, 4, 1)
+        place(map, infantryEqid, 2, 5, 1)
+        seeEverything(map)
+        val field = RegionalSupply.costField(map, 0)
+        for (r in 0 until map.rows) {
+            for (c in 0 until map.cols) {
+                val hex = map.map!![r][c]
+                if (hex.unit != null) continue
+                val probe = place(map, sapperEqid, r, c, 0)
+                val expected = RegionalSupply.routeCost(map, probe) ?: RegionalSupply.NO_ROUTE
+                assertEquals(expected, field[r * map.cols + c], "hex $r,$c")
+                hex.delUnit(probe)
+                map.units.remove(probe)
+            }
+        }
+    }
+
+    @Test
+    fun theFieldIgnoresEnemiesTheViewingSideHasNotSeen() {
+        val map = world()
+        GameHolder.instance = holderFor(map)
+        city(map, 4, 7)
+        val before = RegionalSupply.costField(map, 0)
+        place(map, infantryEqid, 4, 5, 1)
+        assertTrue(before.contentEquals(RegionalSupply.costField(map, 0)), "a hidden raider changes nothing")
+        seeEverything(map)
+        assertTrue(RegionalSupply.costField(map, 0)[4 * map.cols + 3] > before[4 * map.cols + 3])
+    }
 }

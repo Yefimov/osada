@@ -34,6 +34,13 @@ internal class MapRenderer(
 
     private val fogOfWarRenderer = FogOfWarRenderer(rc)
     private val artilleryRangeRenderer = ArtilleryRangeRenderer(rc)
+    private val supplyAreaRenderer = SupplyAreaRenderer(rc)
+
+    /** The [SupplyAreaOverlay.Field.revision] last painted, 0 for none. */
+    private var paintedSupplyRevision = 0
+
+    /** This frame's supply field, looked up once in [render] for [buildRenderFrame]. */
+    private var frameSupplyArea: SupplyAreaOverlay.Field? = null
     private val hexCellRenderer = HexCellRenderer(rc, unitRenderer, overlayRenderer, cursorRenderer)
 
     /** Полный redraw всей карты (используется при старте, ресайзе и т.д.) */
@@ -46,10 +53,17 @@ internal class MapRenderer(
     fun render(
         centerRow: Int,
         centerCol: Int,
-        radius: Int,
+        requestedRadius: Int,
     ) {
         val q = rc.map ?: return
         val gameMap = q.map ?: return
+        SupplyAreaLegend.sync(q)
+        // A supply field that changed under a partial repaint (a capture, a sighting) can reshade
+        // hexes far from the square asked for, so that repaint becomes a whole-map one.
+        frameSupplyArea = SupplyAreaOverlay.current(q, GameHolder.instance?.spotSide ?: 0)
+        val supplyRevision = frameSupplyArea?.revision ?: 0
+        val radius = if (supplyRevision != paintedSupplyRevision) FULL_REDRAW_RADIUS else requestedRadius
+        paintedSupplyRevision = supplyRevision
         // Hexes the model has just switched an overlay off on, which the requested square may not
         // contain ([GameMap.pendingRepaint]). Taken before the frame is built and consumed here:
         // this is the one place that can honour it, and honouring it twice would repaint a region
@@ -179,6 +193,9 @@ internal class MapRenderer(
             // One unit's disc, so cheap -- but still only while the Range toggle is on.
             fireRange =
                 if (uiSettings.fireRange) FireRangeOverlay.compute(q, GameHolder.instance?.spotSide ?: 0) else null,
+            // Cached by its inputs ([SupplyAreaOverlay.current]), so a repaint that changed none
+            // of them pays for one signature pass, not a search.
+            supplyArea = frameSupplyArea,
         )
     }
 
@@ -193,7 +210,9 @@ internal class MapRenderer(
                 val x = c * (rc.hexTopWidth + rc.hexSlantWidth) + rc.hexSlantWidth + rc.ba + rc.originX
                 val isCurrentHex = frame.currentPos != null && frame.currentPos.row == r && frame.currentPos.col == c
                 // Before the cell itself: the hatch is a planning aid and belongs UNDER the unit
-                // sprites and every selection overlay `drawCell` is about to paint.
+                // sprites and every selection overlay `drawCell` is about to paint; the supply
+                // wash goes under the hatches.
+                supplyAreaRenderer.drawCell(frame, r, c, x, y)
                 artilleryRangeRenderer.drawCell(frame, r, c, x, y)
                 hexCellRenderer.drawCell(frame, hex, x, y, isCurrentHex)
             }
@@ -272,4 +291,6 @@ internal class RenderFrame(
     /** The selected formation's firing envelope for the Range toggle ([FireRangeOverlay]), as
      *  `row * cols + col` keys, or null while it is off. */
     val fireRange: Set<Int>? = null,
+    /** The Supply toggle's banded field ([SupplyAreaOverlay]), or null while it is off. */
+    val supplyArea: SupplyAreaOverlay.Field? = null,
 )

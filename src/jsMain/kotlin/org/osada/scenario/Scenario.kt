@@ -464,7 +464,7 @@ class Scenario(
      * yields whatever the clock allows. Without them — which is every scenario that does not set
      * `opt_specific_vh` — this is the turn-based answer OSADA has always given.
      */
-    fun checkVictory(): String = victoryOutcome(this, map.currentPlayer?.side ?: 0)
+    fun checkVictory(side: Int = map.currentPlayer?.side ?: 0): String = victoryOutcome(this, side)
 
     /** Returns the authored result when the final human turn has actually completed. */
     fun checkTimedOutcome(

@@ -581,6 +581,13 @@ class UiSettings {
     var fireRange: Boolean = false
 
     /**
+     * The sidebar's Supply toggle: shade the map by regional supply's share for the viewing side
+     * (`ui/SupplyAreaOverlay`). Has an effect only while the `regional_supply` rule is on; a view
+     * toggle like [fireRange], persisted with the settings.
+     */
+    var supplyArea: Boolean = false
+
+    /**
      * OG's "Hide unit strength & combat estimated" (`docs/design/og-parity-followups.md` §3): no
      * strength figure on map counters, no casualty estimate at the cursor or in the forecast, no
      * enemy strength on the enemy card. A view preference only -- combat, the touch Attack
@@ -743,6 +750,7 @@ class UiSettings {
         o.hexGrid = hexGrid
         o.artilleryRange = artilleryRange
         o.fireRange = fireRange
+        o.supplyArea = supplyArea
         o.hideNumbers = hideNumbers
         o.showGridTerrain = showGridTerrain
         o.muteUnitSounds = muteUnitSounds

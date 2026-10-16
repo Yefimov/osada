@@ -15,6 +15,7 @@ internal fun applyDisplaySettings(data: dynamic) {
     uiSettings.artilleryRange = (data.artilleryRange as? Boolean ?: false) && !uiSettings.airMode
     // Both default off: a settings blob written before they existed restores the old view.
     uiSettings.fireRange = data.fireRange as? Boolean ?: false
+    uiSettings.supplyArea = data.supplyArea as? Boolean ?: false
     uiSettings.showGridTerrain = data.showGridTerrain as? Boolean ?: false
     // Restored straight, not through `setDeployMode`: this is rebuilding saved state, not a
     // transition the player made, and it runs before there is a scenario to name a side from.

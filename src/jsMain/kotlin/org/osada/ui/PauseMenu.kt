@@ -11,8 +11,23 @@ package org.osada.ui
  *
  * [opened] and [closed] are called where the menu is shown over a battle and on each way back to it.
  * [isPausing] reads the DOM itself rather than a flag, so a missed [closed] can never freeze a battle.
+ *
+ * A move or attack already animating when the menu opened still completes, and can decide the
+ * battle. Its result is held by [deferResult] and presented once by [closed] (game-logic audit GL-02);
+ * a teardown (load, restart, new battle) drops it through [discardDeferredResult].
  */
 internal object PauseMenu {
+    private var deferredResult: (() -> Unit)? = null
+
+    /** Presents [present] when the player returns to the battle. The first result held wins. */
+    fun deferResult(present: () -> Unit) {
+        if (deferredResult == null) deferredResult = present
+    }
+
+    fun discardDeferredResult() {
+        deferredResult = null
+    }
+
     fun opened() {
         MessageDialogs.suspendDynamicMessages()
         HeroPromotionPresenter.holdForMenu()
@@ -21,6 +36,10 @@ internal object PauseMenu {
     fun closed() {
         MessageDialogs.resumeDynamicMessages()
         HeroPromotionPresenter.resumeAfterMenu()
+        // Taken before it runs: presenting can reopen the menu (a standalone result's OK does).
+        val result = deferredResult
+        deferredResult = null
+        result?.invoke()
     }
 
     /** Whether a menu surface covers the battle. Read by `Game.processTurn`. */
