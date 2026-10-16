@@ -1,12 +1,12 @@
 package org.osada.scenario
 
+import org.osada.EquipmentLoadRecovery
 import org.osada.GameHolder
 import org.osada.difficultyModifiers
 import org.osada.model.Equipment
 import org.osada.model.FrontFactionSlot
 import org.osada.model.Player
 import org.osada.model.addPlayer
-import org.osada.model.addPlayersEquipment
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 
@@ -35,7 +35,7 @@ internal object ScenarioPlayerParser {
         // `addPlayersEquipment` resets the equipment map, because [ScenarioEquipmentScan] also
         // reads the carried campaign core out of the previous scenario's state.
         val requiredEqids = ScenarioEquipmentScan.collect(doc)
-        Equipment.addPlayersEquipment(players, requiredEqids) {
+        EquipmentLoadRecovery.load(players, requiredEqids) {
             players.forEach { scenario.map.addPlayer(it) }
             ScenarioReinforcementParser.parse(scenario, doc)
             ScenarioReserveParser.parse(scenario, doc)

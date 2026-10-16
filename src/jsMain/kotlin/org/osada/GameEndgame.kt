@@ -6,8 +6,10 @@ import org.osada.hero.ArchiveRunStatus
 import org.osada.hero.HeroArchiveService
 import org.osada.hero.HeroCampaign
 import org.osada.i18n.I18n
+import org.osada.model.Equipment
 import org.osada.model.Player
 import org.osada.model.addOutcomeToDossier
+import org.osada.model.cancelEquipmentLoad
 import org.osada.model.collectPersistentCampaignUnits
 import org.osada.model.deployReinforcement
 import org.osada.model.effectivePrestigeIncome
@@ -339,6 +341,9 @@ fun Game.cleanup() {
         .discardForTeardown()
     MessageDialogs.clearDynamicMessages()
     discardBattleQuestions()
+    // An equipment load still in flight belongs to the battle being torn down (antipattern review
+    // 2026-10-16, finding 1): its late response must not fill the tables, or complete, into the next.
+    Equipment.cancelEquipmentLoad()
     state?.clear()
     scenario?.map?.cleanup()
     scenario = null

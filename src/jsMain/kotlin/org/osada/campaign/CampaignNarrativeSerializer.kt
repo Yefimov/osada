@@ -39,6 +39,14 @@ internal object CampaignNarrativeSerializer {
                         .toTypedArray(),
                 ),
             )
+        // Additive: written only while a failed effect is owed, so an ordinary save keeps its shape
+        // and an older reader simply ignores the key.
+        if (state.effects.owed.isNotEmpty()) {
+            obj.owed =
+                state.effects.owed
+                    .map(::serializePending)
+                    .toTypedArray()
+        }
         state.route.peek()?.let { obj.route = it }
         state.visits.current?.let { obj.visit = json(Pair("scenario", it.scenarioFile), Pair("n", it.ordinal)) }
         return obj
@@ -61,6 +69,7 @@ internal object CampaignNarrativeSerializer {
                         route = BriefingDynamic.int(value.route),
                     )
                     visits.restore(readVisit(value.visit))
+                    effects.restoreOwed(readPending(value.owed))
                 }
             } catch (e: Throwable) {
                 console.warn("[OSADA] campaign narrative state corrupt, starting from empty narrative", e)

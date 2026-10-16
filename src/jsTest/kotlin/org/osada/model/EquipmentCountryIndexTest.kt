@@ -7,6 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
  * Equipment is fetched for the ids a battle REFERENCES, not for the nationalities it declares.
@@ -30,9 +31,11 @@ class EquipmentCountryIndexTest {
             listOf(62, 30000, 30500),
         )
 
+    private val unexpectedFailure: (EquipmentLoadFailure) -> Unit = { fail("load failed: ${it.reason}") }
+
     @BeforeTest
     fun setUp() {
-        Equipment.asyncLoad = false
+        EquipmentTestTransport.installMissingFilesAsEmpty()
         EquipmentCountryIndex.resetForTest()
         Equipment.resetEquipment()
     }
@@ -85,7 +88,7 @@ class EquipmentCountryIndexTest {
                 supportCountries = mutableListOf(62)
             }
 
-        Equipment.addPlayersEquipment(listOf(soviet, romanian), setOf(16132)) { }
+        Equipment.addPlayersEquipment(listOf(soviet, romanian), setOf(16132), unexpectedFailure) { }
 
         // The load set holds 0-BASED country ids; file N is fetched as id N-1.
         assertTrue(12 in Equipment.equipmentToLoadSet, "country file 13 — where eqid 16132 lives")
@@ -109,7 +112,7 @@ class EquipmentCountryIndexTest {
                 supportCountries = mutableListOf(14)
             }
 
-        Equipment.addPlayersEquipment(listOf(romanian), setOf(16132)) { }
+        Equipment.addPlayersEquipment(listOf(romanian), setOf(16132), unexpectedFailure) { }
 
         assertEquals(listOf(14), romanian.supportCountries, "support countries were not touched")
         assertEquals(13, romanian.country, "nationality was not touched")
@@ -125,7 +128,7 @@ class EquipmentCountryIndexTest {
                 supportCountries = mutableListOf(14)
             }
 
-        Equipment.addPlayersEquipment(listOf(romanian)) { }
+        Equipment.addPlayersEquipment(listOf(romanian), onFailure = unexpectedFailure) { }
 
         assertEquals(setOf(-1, 13), Equipment.equipmentToLoadSet)
     }
@@ -135,7 +138,7 @@ class EquipmentCountryIndexTest {
         EquipmentCountryIndex.installForTest(shippedShape)
         var completions = 0
 
-        Equipment.addPlayersEquipment(listOf(Player().apply { country = 13 }), setOf(16132)) {
+        Equipment.addPlayersEquipment(listOf(Player().apply { country = 13 }), setOf(16132), unexpectedFailure) {
             completions++
         }
 

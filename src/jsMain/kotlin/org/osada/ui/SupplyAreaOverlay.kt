@@ -1,6 +1,5 @@
 package org.osada.ui
 
-import org.osada.GameHolder
 import org.osada.MovMethod
 import org.osada.RoadType
 import org.osada.model.GameMap
@@ -149,7 +148,7 @@ internal object SupplyAreaOverlay {
                 (holder shl HOLDER_SHIFT)
         }
         out[hexes] = side
-        out[hexes + 1] = if (GameHolder.instance?.scenario?.portsNoSupply == true) 1 else 0
+        out[hexes + 1] = if (map.ruleContext.portsSupply) 0 else 1
         enemies.forEachIndexed { i, cell -> out[hexes + 2 + i] = cell }
         return out
     }

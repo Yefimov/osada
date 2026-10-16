@@ -8,7 +8,6 @@ import org.osada.model.GameMap
 import org.osada.model.Hex
 import org.osada.model.Player
 import org.osada.model.addPlayer
-import org.osada.model.addPlayersEquipment
 import org.osada.model.allocMap
 import org.osada.model.getPlayer
 import org.osada.model.getPlayers
@@ -56,7 +55,7 @@ class GameStateRestore(
         // The two calls above stay: they restore the saved players' SUPPORT COUNTRY lists, which is
         // what the purchase/upgrade catalogue reads, and are no longer load-bearing for the fetch.
         val requiredEqids = SavedEquipmentScan.collect(scenarioData, playersData, campaignData)
-        Equipment.addPlayersEquipment(typedPlayers.toList(), requiredEqids) {
+        EquipmentLoadRecovery.load(typedPlayers.toList(), requiredEqids) {
             restorePlayersAndFinish(newScenario, scenarioData, typedPlayers, rawPlayers, campaignData, onReady)
         }
     }

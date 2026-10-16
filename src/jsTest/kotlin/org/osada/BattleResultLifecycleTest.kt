@@ -1,7 +1,6 @@
 package org.osada
 
 import kotlinx.browser.document
-import kotlinx.browser.window
 import org.osada.i18n.I18n
 import org.osada.i18n.installEnglishUiBundleForTests
 import org.osada.model.GameUnit
@@ -12,6 +11,7 @@ import org.osada.model.getPlayers
 import org.osada.scenario.Scenario
 import org.osada.ui.MessageDialogs
 import org.osada.ui.PauseMenu
+import org.osada.ui.briefing.BriefingLocalization
 import org.osada.ui.briefing.ScenarioBriefingController
 import org.osada.ui.briefing.ScenarioFacts
 import org.osada.ui.byId
@@ -20,7 +20,6 @@ import org.osada.ui.keyboard.CommandRouter
 import org.osada.ui.makeHidden
 import org.osada.ui.makeVisible
 import org.w3c.dom.HTMLElement
-import kotlin.js.Promise
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -203,21 +202,48 @@ class BattleResultLifecycleTest {
         assertFalse(ScenarioBriefingController.reopenLast {}, "nothing of the old briefing is left to reopen")
     }
 
-    @Test
-    fun aBriefingStillLoadingDoesNotOpenAfterTeardown(): Promise<Unit> {
-        val game = standaloneBattle(active = 0, survivorSide = 0)
-        // A localized campaign domain the test context has not loaded: its callback arrives later.
-        ScenarioBriefingController.show("forward.json", "forward15-test.xml", facts, rawBriefing) {}
-        game.cleanup()
-        return Promise { resolve, _ ->
-            window.setTimeout({
-                assertFalse(ScenarioBriefingController.isVisible(), "a late translation load opens nothing")
-                resolve(Unit)
-            }, LATE_LOAD_WAIT_MS)
+    /** The briefing's translation load, held so each test decides when it completes. */
+    private fun holdingBriefingTranslations(body: (release: () -> Unit) -> Unit) {
+        val held = mutableListOf<() -> Unit>()
+        val previous = BriefingLocalization.domainLoader
+        BriefingLocalization.domainLoader = { _, onReady -> held += onReady }
+        try {
+            body {
+                assertEquals(1, held.size, "exactly one translation load was started")
+                held.single()()
+            }
+        } finally {
+            BriefingLocalization.domainLoader = previous
         }
     }
 
-    private companion object {
-        const val LATE_LOAD_WAIT_MS = 900
+    @Test
+    fun aBriefingStillLoadingDoesNotOpenAfterTeardown() {
+        val game = standaloneBattle(active = 0, survivorSide = 0)
+        holdingBriefingTranslations { release ->
+            // A localized campaign domain: its briefing waits for the translation load.
+            ScenarioBriefingController.show("forward.json", "forward15-test.xml", facts, rawBriefing) {}
+            assertFalse(ScenarioBriefingController.isVisible(), "the load is still pending")
+
+            game.cleanup()
+            release()
+
+            assertFalse(ScenarioBriefingController.isVisible(), "a late translation load opens nothing")
+        }
+    }
+
+    /** Positive control: the same held completion DOES open the briefing when nothing tore it down. */
+    @Test
+    fun aBriefingStillLoadingOpensWhenItsLoadCompletes() {
+        val game = standaloneBattle(active = 0, survivorSide = 0)
+        holdingBriefingTranslations { release ->
+            ScenarioBriefingController.show("forward.json", "forward15-test.xml", facts, rawBriefing) {}
+            assertFalse(ScenarioBriefingController.isVisible(), "the load is still pending")
+
+            release()
+
+            assertTrue(ScenarioBriefingController.isVisible(), "the completed load opens the briefing")
+        }
+        game.cleanup()
     }
 }

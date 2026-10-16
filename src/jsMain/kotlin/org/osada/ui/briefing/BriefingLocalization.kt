@@ -31,11 +31,15 @@ internal object BriefingLocalization {
         scenarioFile: String,
     ): String = "briefings/${fileStem(campaignFile)}/${fileStem(scenarioFile)}"
 
+    /** How [ensure] fetches a supported source's bundle. A test replaces it to hold the completion
+     *  and release it at a moment of its choosing, instead of guessing how long a fetch takes. */
+    internal var domainLoader: (domain: String, onReady: () -> Unit) -> Unit = I18n::ensureDomain
+
     fun ensure(
         source: BriefingSource,
         onReady: () -> Unit,
     ) {
-        if (supports(source)) I18n.ensureDomain(source.domain, onReady) else onReady()
+        if (supports(source)) domainLoader(source.domain, onReady) else onReady()
     }
 
     /** The resolver [parse] reads [source]'s display strings through; [ensure] must have run first. */

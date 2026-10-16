@@ -60,6 +60,10 @@ class GameMap {
      */
     internal var captureGoalSides: List<Int>? = null
 
+    /** The owning scenario's authored rules (`MapRuleContext`). Not copied by [copy]: it belongs to
+     *  the scenario holding this map, which attaches it. */
+    internal var ruleContext: MapRuleContext = MapRuleContext.DEFAULT
+
     internal val units: MutableList<GameUnit> = mutableListOf()
     internal val players: MutableList<Player> = mutableListOf()
     internal var nextUnitId: Int = 0

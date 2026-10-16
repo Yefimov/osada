@@ -1,7 +1,9 @@
 package org.osada
 
 import org.osada.campaign.CampaignEffectParser
+import org.osada.campaign.CampaignEffectRecovery
 import org.osada.campaign.CampaignNarrative
+import org.osada.campaign.OwedRetryMoment
 import org.osada.campaign.ScenarioActionParser
 import org.osada.campaign.ScenarioEndState
 import org.osada.rules.CampaignAutoRefit
@@ -96,9 +98,22 @@ internal fun Game.buildScenarioEndState(): ScenarioEndState? {
 }
 
 /**
+ * Retries the campaign effects that failed earlier in this run (`CampaignEffectRecovery.retryOwed`), on
+ * every campaign battle load and every restore; [moment] decides which of them may land here. Never
+ * in a room, host included: a peer's restore is the host's snapshot and must not apply anything, and
+ * this call cannot tell the two apart, so whatever a room owes waits for the next solo load.
+ */
+internal fun Game.retryOwedCampaignEffects(moment: OwedRetryMoment) {
+    val scenarioFile = scenario?.file ?: return
+    if (campaign == null || org.osada.multiplayer.client.OsadaMultiplayer.active) return
+    CampaignEffectRecovery.retryOwed(scenarioFile, campaignPlayer, moment)
+}
+
+/**
  * Consumes the effects queued for the scenario that has just loaded, once, before the player
- * receives control. Restoring a save already inside the scenario applies nothing: consumption
- * both dequeues the effect and marks its id applied, and the save carries both facts.
+ * receives control. A fresh load only: restoring a save already inside the scenario applies
+ * nothing, because consumption both dequeues the effect and marks its id applied, and the save
+ * carries both facts (`CampaignNarrative.consumePendingFor`).
  */
 internal fun Game.applyPendingCampaignEffects() {
     val scenarioFile = scenario?.file ?: return

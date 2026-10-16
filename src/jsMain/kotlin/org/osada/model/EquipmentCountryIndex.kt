@@ -1,7 +1,5 @@
 package org.osada.model
 
-import org.w3c.xhr.XMLHttpRequest
-
 /**
  * Which merged country file each equipment id lives in.
  *
@@ -58,7 +56,7 @@ object EquipmentCountryIndex {
     /**
      * Fetches the sidecar unless it is already held, then runs [onReady].
      *
-     * Honours [Equipment.asyncLoad] exactly as the country files do, so the synchronous path used
+     * Goes through [Equipment.transport] exactly as the country files do, so the synchronous path used
      * by tests and by save restore stays synchronous end to end. [onReady] runs whether or not the
      * sidecar could be read -- a failed fetch is a fallback, not an error.
      *
@@ -72,34 +70,16 @@ object EquipmentCountryIndex {
             onReady()
             return
         }
-        if (Equipment.asyncLoad) {
-            val request = XMLHttpRequest()
-            request.onload = {
-                acceptResponse(request.status.toInt(), request.responseText)
-                onReady()
+        Equipment.transport.fetch(path) { result ->
+            when (result) {
+                is EquipmentFetch.Loaded -> parse(result.text)
+                is EquipmentFetch.Failed ->
+                    console.warn(
+                        "[osada] equipment-index.json unavailable (${result.reason}); loading by player list only",
+                    )
             }
-            request.onerror = { onReady() }
-            request.open("GET", path, true)
-            request.send(null)
-        } else {
-            val request = XMLHttpRequest()
-            request.open("GET", path, false)
-            request.send(null)
-            acceptResponse(request.status.toInt(), request.responseText)
             onReady()
         }
-    }
-
-    private fun acceptResponse(
-        status: Int,
-        text: String,
-    ) {
-        val usable = (status in Equipment.httpSuccessRange || status == 0) && text.isNotBlank()
-        if (!usable) {
-            console.warn("[osada] equipment-index.json unavailable (status=$status); loading by player list only")
-            return
-        }
-        parse(text)
     }
 
     /**

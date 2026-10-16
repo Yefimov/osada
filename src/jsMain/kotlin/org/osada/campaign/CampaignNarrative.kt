@@ -109,7 +109,11 @@ internal object CampaignNarrative {
         player: Player?,
     ): Boolean {
         if (!current.recordChoice(scenarioFile, lineId, choiceId, offered)) return false
-        CampaignEffectApplier.apply(effects, player, current)
+        CampaignEffectRecovery.keepFailuresOwed(
+            current,
+            scenarioFile,
+            CampaignEffectApplier.apply(effects, player, current),
+        )
         return true
     }
 
@@ -126,9 +130,11 @@ internal object CampaignNarrative {
 
     /**
      * Consumes the effects queued for [scenarioFile]. Called once after that scenario has loaded
-     * and before the player receives control. Restoring a save already inside the scenario does
-     * NOT re-apply them: they were removed from the queue and marked applied when first consumed,
-     * and both facts are part of the save.
+     * and before the player receives control -- on a FRESH load only. A restore never consumes
+     * this queue: a save inside the scenario has already consumed it, and one written between a
+     * result and the next battle's load restores the battle being left, which the queued effects
+     * must not reach (the queue matches by file name, and a campaign may loop back to the same
+     * scenario). An effect that fails here is owed instead (`CampaignEffectRecovery`).
      */
     fun consumePendingFor(
         scenarioFile: String,
@@ -136,7 +142,9 @@ internal object CampaignNarrative {
     ): List<String> {
         val due = current.effects.takeFor(scenarioFile)
         if (due.isEmpty()) return emptyList()
-        val applied = CampaignEffectApplier.apply(due, player, current)
+        val outcomes = CampaignEffectApplier.apply(due, player, current)
+        CampaignEffectRecovery.keepFailuresOwed(current, scenarioFile, outcomes)
+        val applied = outcomes.appliedIds()
         console.log("[OSADA] applied ${applied.size} pending campaign effect(s) for $scenarioFile")
         return applied
     }

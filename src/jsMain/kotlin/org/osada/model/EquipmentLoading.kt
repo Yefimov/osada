@@ -1,18 +1,18 @@
 package org.osada.model
 
 import org.osada.rules.Airbase
-import org.w3c.xhr.XMLHttpRequest
 
 /** Equipment DB loading (network/XHR), split out of [Equipment] to keep its function count in bounds. */
 fun Equipment.resetEquipment() {
     equipmentMap.clear()
     equipmentIndexes.clear()
     equipmentToLoadSet.clear()
-    equipmentToLoad = 0
 }
 
 /**
- * Loads every merged country file this scenario needs, then runs [onComplete].
+ * Loads every merged country file this scenario needs, then runs [onComplete] -- or, when a file
+ * cannot be read even after one automatic retry, [onFailure] instead. Exactly one of the two runs,
+ * once, unless a later call or [cancelEquipmentLoad] superseded this one first: then neither does.
  *
  * Two independent sources decide which files those are, and both are required:
  *
@@ -36,10 +36,12 @@ fun Equipment.resetEquipment() {
 fun Equipment.addPlayersEquipment(
     players: List<Player>,
     requiredEqids: Set<Int> = emptySet(),
+    onFailure: (EquipmentLoadFailure) -> Unit,
     onComplete: () -> Unit,
 ) {
+    cancelEquipmentLoad()
     resetEquipment()
-    loadCallback = onComplete
+    val generation = loadGeneration
     val fromPlayers = mutableSetOf(-1)
     players.forEach { player ->
         fromPlayers.add(player.country)
@@ -50,72 +52,140 @@ fun Equipment.addPlayersEquipment(
     // The index is a one-off fetch cached for the session, so this is synchronous after the first
     // scenario; the callback shape is what keeps the very first load correct.
     EquipmentCountryIndex.ensureLoaded {
-        // `countryFilesFor` answers in FILE numbers and `addCountryEquipment` takes the 0-based
-        // country id it derives them from, hence the -1. See [Equipment.EQUIPMENT_PATH].
+        if (generation != loadGeneration) return@ensureLoaded
+        // `countryFilesFor` answers in FILE numbers and the load set holds the 0-based country id
+        // it derives them from, hence the -1. See [Equipment.EQUIPMENT_PATH].
         EquipmentCountryIndex.countryFilesFor(requiredEqids).forEach { fromPlayers.add(it - 1) }
         equipmentToLoadSet.addAll(fromPlayers)
-        equipmentToLoad = equipmentToLoadSet.size
-        equipmentToLoadSet.toList().forEach { country ->
-            addCountryEquipment(country) { checkComplete() }
-        }
+        EquipmentLoadOperation(generation, equipmentToLoadSet.toList(), onFailure, onComplete).start()
     }
 }
 
-fun Equipment.addCountryEquipment(
-    country: Int,
-    onComplete: (() -> Unit)? = null,
-) {
-    loadCountryEquipment(country + 1, onComplete)
+/** Why a load failed: the 1-based country files that could not be read, and the first reason. */
+class EquipmentLoadFailure(
+    val files: List<Int>,
+    val reason: String,
+)
+
+/**
+ * Abandons the load in progress, if any: its requests are aborted, and a response that still
+ * arrives is ignored BEFORE it touches the equipment tables. `Game.cleanup` calls this so no
+ * response of a torn-down battle's load can complete into the next one.
+ */
+fun Equipment.cancelEquipmentLoad() {
+    loadGeneration++
+    val pending = inFlightRequests.toList()
+    inFlightRequests.clear()
+    pending.forEach { it() }
 }
 
-private fun Equipment.loadCountryEquipment(
-    country: Int,
-    onComplete: (() -> Unit)?,
+/**
+ * One [addPlayersEquipment] call's files. Settles exactly once: [onComplete] after every file
+ * parsed, or [onFailure] on the first file that could not be read twice in a row -- equipment that
+ * is missing is not a successful load, because what it loses is invisible units (see Falciu 2).
+ */
+private class EquipmentLoadOperation(
+    private val generation: Int,
+    private val countries: List<Int>,
+    private val onFailure: (EquipmentLoadFailure) -> Unit,
+    private val onComplete: () -> Unit,
 ) {
-    val path = "${Equipment.EQUIPMENT_PATH}${Equipment.UNITED_NAME}/${Equipment.FILE_PREFIX}$country.json"
-    if (asyncLoad) {
-        val request = XMLHttpRequest()
-        request.onload = {
-            if (request.readyState == 4.toShort() &&
-                (request.status == 200.toShort() || request.status == 0.toShort())
-            ) {
-                parseCountryEquipment(country, JSON.parse(request.responseText))
-                onComplete?.invoke()
-            }
+    private var remaining = countries.size
+
+    fun start() {
+        if (countries.isEmpty()) {
+            onComplete()
+            return
         }
-        request.open("GET", path, true)
-        request.send(null)
-    } else {
-        val request = XMLHttpRequest()
-        request.open("GET", path, false)
-        request.send(null)
-        val status = request.status.toInt()
-        if (status in httpSuccessRange || status == 0) {
-            val text = request.responseText
-            if (text.isNotBlank()) {
-                parseCountryEquipment(country, JSON.parse(text))
+        countries.forEach { fetch(it + 1, AUTOMATIC_RETRIES) }
+    }
+
+    private val current: Boolean get() = generation == Equipment.loadGeneration
+
+    private fun fetch(
+        file: Int,
+        retriesLeft: Int,
+    ) {
+        // A synchronous failure earlier in [start]'s loop has already settled this load.
+        if (!current) return
+        val path = "${Equipment.EQUIPMENT_PATH}${Equipment.UNITED_NAME}/${Equipment.FILE_PREFIX}$file.json"
+        var settled = false
+        var cancel: (() -> Unit)? = null
+        cancel =
+            Equipment.transport.fetch(path) { result ->
+                settled = true
+                cancel?.let { Equipment.inFlightRequests.remove(it) }
+                if (!current) return@fetch
+                val reason = accept(file, result)
+                when {
+                    reason == null -> fileDone()
+                    retriesLeft > 0 -> {
+                        console.warn("[osada] equipment file $file: $reason; retrying")
+                        fetch(file, retriesLeft - 1)
+                    }
+                    else -> fail(file, reason)
+                }
             }
+        // A synchronous transport has already settled, and a settled request has nothing to abort.
+        if (!settled) Equipment.inFlightRequests.add(cancel)
+    }
+
+    /** Parses a fetched file into the tables. Null on success, otherwise why it is unusable. */
+    @Suppress("TooGenericExceptionCaught")
+    private fun accept(
+        file: Int,
+        result: EquipmentFetch,
+    ): String? =
+        when (result) {
+            is EquipmentFetch.Failed -> result.reason
+            is EquipmentFetch.Loaded ->
+                try {
+                    Equipment.parseCountryEquipment(file, JSON.parse(result.text))
+                    null
+                } catch (e: Throwable) {
+                    "malformed equipment file: ${e.message}"
+                }
         }
-        onComplete?.invoke()
+
+    private fun fileDone() {
+        remaining--
+        if (remaining == 0) onComplete()
+    }
+
+    private fun fail(
+        file: Int,
+        reason: String,
+    ) {
+        console.error("[osada] equipment file $file could not be loaded: $reason")
+        Equipment.cancelEquipmentLoad()
+        Equipment.resetEquipment()
+        onFailure(EquipmentLoadFailure(listOf(file), reason))
+    }
+
+    private companion object {
+        const val AUTOMATIC_RETRIES = 1
     }
 }
 
+/**
+ * Parses one country file into the tables. All or nothing: every record is built before any is
+ * stored, so a file that throws halfway leaves the tables as they were.
+ */
 fun Equipment.parseCountryEquipment(
     country: Int,
     data: kotlin.js.Json,
 ) {
     val indexes = data["indexes"]
     val units = data["units"]
-    val parseHints = data["parsehints"].unsafeCast<Array<String>>()
-    equipmentIndexes[country] = indexes
+    val parseHints = data["parsehints"].unsafeCast<Array<String>>().toList()
     val unitKeys = js("Object.keys")(units).unsafeCast<Array<String>>()
     val unitsDynamic = units.asDynamic()
-    var loaded = 0
+    val parsed = mutableListOf<EquipmentData>()
     unitKeys.forEach { key ->
         val eqid = key.toIntOrNull()
         val unitJson = unitsDynamic[key]
         if (eqid != null && unitJson != undefined) {
-            val equipment = unitJson.unsafeCast<kotlin.js.Json>().toEquipmentData(parseHints.toList())
+            val equipment = unitJson.unsafeCast<kotlin.js.Json>().toEquipmentData(parseHints)
             equipment.eqid = eqid
             // Per-efile content overrides, applied here so every later reader (combat, purchase
             // window, unit card, AI buy filter) sees one consistent record. `Equipment.name` is
@@ -125,20 +195,12 @@ fun Equipment.parseCountryEquipment(
             // The UNIT some efiles call "Airfield" is shown as an Airbase, so it cannot be
             // mistaken for the airfield hex (`rules/Airbase`).
             Airbase.applyDisplayName(eqid, equipment)
-            equipmentMap[eqid] = equipment
-            loaded++
+            parsed += equipment
         }
     }
+    equipmentIndexes[country] = indexes
+    parsed.forEach { equipmentMap[it.eqid] = it }
     console.log(
-        "[osada] parseCountryEquipment country=$country unitsLoaded=$loaded totalEquipment=${equipmentMap.size}",
+        "[osada] parseCountryEquipment country=$country unitsLoaded=${parsed.size} totalEquipment=${equipmentMap.size}",
     )
-}
-
-private fun Equipment.checkComplete() {
-    equipmentToLoad--
-    if (equipmentToLoad <= 0) {
-        equipmentToLoad = 0
-        loadCallback?.invoke()
-        loadCallback = null
-    }
 }

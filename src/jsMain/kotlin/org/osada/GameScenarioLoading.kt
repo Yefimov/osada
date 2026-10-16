@@ -1,6 +1,7 @@
 package org.osada
 
 import org.osada.campaign.CampaignNarrative
+import org.osada.campaign.OwedRetryMoment
 import org.osada.hero.HeroCampaign
 import org.osada.hero.LeaderMigration
 import org.osada.model.acquireUnit
@@ -87,8 +88,15 @@ internal fun Game.handleCampaignScenarioLoaded(fromRestore: Boolean = false) {
     }
     refreshHeroCampaignContext()
     // Consume next-scenario effects queued by the previous transition, after the core roster
-    // exists and before the player receives control.
-    applyPendingCampaignEffects()
+    // exists and before the player receives control -- a fresh load only (`consumePendingFor`).
+    // Effects still owed from an earlier failure go first, so one that fails now waits for the next
+    // load instead of being retried in the same breath; one owed for an earlier battle's opening is
+    // dropped here (`CampaignEffectRecovery`). A restore did its retry in `Game.setupGameState`, the
+    // completion every restore runs before this one.
+    if (!fromRestore) {
+        retryOwedCampaignEffects(OwedRetryMoment.BATTLE_LOAD)
+        applyPendingCampaignEffects()
+    }
     if (!fromRestore) {
         creditCampaignStartPrestige()
         // A fresh battle is a new visit of its scenario; a restored one keeps the visit its save

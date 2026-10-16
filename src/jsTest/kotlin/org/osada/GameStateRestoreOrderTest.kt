@@ -2,6 +2,7 @@ package org.osada
 
 import kotlinx.browser.localStorage
 import org.osada.model.Equipment
+import org.osada.model.EquipmentTestTransport
 import org.osada.model.resetEquipment
 import org.osada.save.CampaignRunBundle
 import org.osada.save.CampaignRunMetadata
@@ -36,7 +37,7 @@ class GameStateRestoreOrderTest {
     @BeforeTest
     fun setUp() {
         Equipment.resetEquipment()
-        Equipment.asyncLoad = false
+        EquipmentTestTransport.installMissingFilesAsEmpty()
         js(
             """
             if (typeof window.scenariolist === 'undefined') {

@@ -1,6 +1,5 @@
 package org.osada.rules
 
-import org.osada.GameHolder
 import org.osada.TerrainType
 import org.osada.model.GameMap
 import org.osada.model.GameUnit
@@ -26,7 +25,7 @@ internal object SupplyFacilities {
         // OG's "ports do not supply hexes", authored by 84 scenarios and read by nothing until
         // 2026-08-28. Null -- an unreadable source -- stays
         // permitted, as every authored switch does.
-        val portsSupply = GameHolder.instance?.scenario?.portsNoSupply != true
+        val portsSupply = map.ruleContext.portsSupply
         val cells = listOf(pos) + HexGeometry.getAdjacent(pos.row, pos.col)
         return cells.any { cell ->
             val hex = map.map?.getOrNull(cell.row)?.getOrNull(cell.col)

@@ -1,6 +1,7 @@
 package org.osada
 
 import org.osada.campaign.CampaignNarrative
+import org.osada.campaign.OwedRetryMoment
 import org.osada.hero.HeroCampaign
 import org.osada.i18n.I18n
 import org.osada.model.Player
@@ -124,6 +125,10 @@ class Game {
     /** A restored battle whose opening was interrupted: its briefing replays in full, dialogue
      *  included, even though the intro tracker already marked it seen when it first opened. */
     internal var openingReplay: Boolean = false
+
+    /** The save being restored is a Restart Mission checkpoint (`MissionRestartCheckpoint.MISSION_START_KEY`):
+     *  the start of its battle, as a save with [openingPending] is. Read and cleared by `setupGameState`. */
+    internal var restoredAtMissionStart: Boolean = false
 
     /** Raw optional briefing data and visibility flag for the scenario currently being loaded. */
     internal var pendingScenarioBriefing: dynamic = null
@@ -272,6 +277,13 @@ class Game {
         // units -- the reserve tray -- came back empty on every "Continue", campaign-run resume and
         // mission restart, even though the save itself had them.
         applyPendingCoreUnitRestore()
+        // A campaign effect that failed earlier in this run is still owed: every restore retries it
+        // here, once the roster exists. Only here -- the page-load restore also runs
+        // `handleCampaignScenarioLoaded`, which leaves it to us. Before `holdForOpening`, which reads
+        // the same `openingPending`; an effect of the battle's opening lands only at its start.
+        val atOpening = openingPending || restoredAtMissionStart
+        restoredAtMissionStart = false
+        retryOwedCampaignEffects(if (atOpening) OwedRetryMoment.OPENING_RESTORE else OwedRetryMoment.BATTLE_RESTORE)
         // The restored period, parked by `GameStateRestore`, is attached here rather than when the UI
         // eventually draws the map (see `onScenarioLoadFinished`).
         ScenarioMusic.play(scenario?.musicTrack, scenario?.file)

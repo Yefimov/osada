@@ -433,6 +433,7 @@ class GameStatePersistence(
                 game.openingPending =
                     parsed[MissionRestartCheckpoint.OPENING_PENDING_KEY] == true &&
                     !org.osada.multiplayer.client.OsadaMultiplayer.active
+                game.restoredAtMissionStart = parsed[MissionRestartCheckpoint.MISSION_START_KEY] == true
                 // A disk save carries its battle's opening state (`OSGlue.diskSavePayload`).
                 game.missionRestartCheckpoint.adopt(parsed[MissionRestartCheckpoint.EMBED_KEY])
                 // The rules this battle ran under are restored BEFORE the model is rebuilt: unit

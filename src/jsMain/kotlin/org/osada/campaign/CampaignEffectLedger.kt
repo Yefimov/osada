@@ -14,12 +14,24 @@ package org.osada.campaign
 internal class CampaignEffectLedger {
     private val appliedEffects = mutableSetOf<String>()
     private val pendingEffects = mutableListOf<PendingEffect>()
+    private val owedEffects = mutableListOf<PendingEffect>()
 
     val applied: Set<String> get() = appliedEffects.toSet()
 
     val pending: List<PendingEffect> get() = pendingEffects.toList()
 
-    val isEmpty: Boolean get() = appliedEffects.isEmpty() && pendingEffects.isEmpty()
+    /**
+     * Effects that FAILED and are still owed (antipattern review 2026-10-16, finding 2), each with
+     * the scenario it failed in. Kept apart from [pending] on purpose: [pending] is what a campaign
+     * TRANSITION queued for a battle not yet entered -- matched by file name, consumed on that
+     * battle's fresh load, and read by `CampaignAutoRefit.nextEffect` as "this transition already
+     * queued its refit". An owed effect is none of those: it belongs to the run, not to a file or a
+     * visit, so it can neither be mistaken for a reward of a later visit of the same scenario nor
+     * block the next transition's refit.
+     */
+    val owed: List<PendingEffect> get() = owedEffects.toList()
+
+    val isEmpty: Boolean get() = appliedEffects.isEmpty() && pendingEffects.isEmpty() && owedEffects.isEmpty()
 
     /** True when [effectId] had not been applied before; marks it applied as a side effect. */
     fun markApplied(effectId: String): Boolean = appliedEffects.add(effectId)
@@ -30,6 +42,25 @@ internal class CampaignEffectLedger {
     fun queue(effect: PendingEffect) {
         val known = isApplied(effect.effect.id) || pendingEffects.any { it.effect.id == effect.effect.id }
         if (!known) pendingEffects += effect
+    }
+
+    /** Records a failed effect as owed. Owing the same id twice, or an applied one, is a no-op. */
+    fun owe(effect: PendingEffect) {
+        val known = isApplied(effect.effect.id) || owedEffects.any { it.effect.id == effect.effect.id }
+        if (!known) owedEffects += effect
+    }
+
+    /** Removes and returns every owed effect with its origin, for a retry that owes again -- under
+     *  the same origin -- whatever it does not apply now. */
+    fun takeOwed(): List<PendingEffect> {
+        val all = owedEffects.toList()
+        owedEffects.clear()
+        return all
+    }
+
+    fun restoreOwed(saved: List<PendingEffect>) {
+        owedEffects.clear()
+        owedEffects += saved
     }
 
     /**

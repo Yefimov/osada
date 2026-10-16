@@ -4,6 +4,7 @@ import org.osada.GroundCondition
 import org.osada.model.Equipment
 import org.osada.model.GameMap
 import org.osada.model.GameUnit
+import org.osada.model.MapRuleContext
 import org.osada.model.TerrainEx
 import org.osada.model.getPlayer
 import org.osada.model.getPlayers
@@ -396,7 +397,18 @@ class Scenario(
      * requirement falls back to the ordinary turn-limit outcome.
      */
     var victoryHoldCountsSide1: List<Int> = emptyList()
-    var map: GameMap = GameMap()
+
+    /** This scenario's authored switches as its map's calculations read them (`MapRuleContext`). */
+    private val mapRules =
+        object : MapRuleContext {
+            override val portsSupply: Boolean get() = portsNoSupply != true
+        }
+
+    var map: GameMap = GameMap().also { it.ruleContext = mapRules }
+        set(value) {
+            value.ruleContext = mapRules
+            field = value
+        }
     var expPerSide: MutableList<dynamic> =
         mutableListOf(
             json("exp" to 0, "count" to 0),

@@ -9,6 +9,7 @@ import org.osada.GameStateRestore
 import org.osada.GameStateSerializer
 import org.osada.VERSION
 import org.osada.model.Equipment
+import org.osada.model.EquipmentTestTransport
 import org.osada.model.resetEquipment
 import org.osada.save.SaveStatus
 import org.osada.save.SaveStatusBus
@@ -68,7 +69,7 @@ class BrowserStorageTest {
     @Test
     fun aSessionOnlySaveIsNeverReportedAsSaved(): Promise<Unit> {
         Equipment.resetEquipment()
-        Equipment.asyncLoad = false
+        EquipmentTestTransport.installMissingFilesAsEmpty()
         js(
             """
             if (typeof window.scenariolist === 'undefined') {

@@ -9,6 +9,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -39,6 +40,52 @@ class RegionalSupplyTest : OgRulesTestHarness() {
             terrain = TerrainType.CITY.value
             owner = ownerId
         }
+    }
+
+    private fun port(
+        map: GameMap,
+        row: Int,
+        col: Int,
+    ) = map.map!![row][col].apply {
+        terrain = TerrainType.PORT.value
+        owner = friendly.id
+    }
+
+    /**
+     * A map's supply follows the port rule of the scenario that OWNS it, whichever battle is active
+     * (antipattern review 2026-10-16, finding 3): the same map and hex used to flip from source to
+     * non-source when `GameHolder` switched to a scenario with ports disabled.
+     */
+    @Test
+    fun thePortRuleIsTheMapsOwnScenariosWhicheverGameIsActive() {
+        val portsOn = holderFor(world())
+        val portsOff = holderFor(world()).also { it.scenario!!.portsNoSupply = true }
+        val supplyingMap = portsOn.scenario!!.map
+        val closedMap = portsOff.scenario!!.map
+        val supplyingPort = port(supplyingMap, 0, 3)
+        val closedPort = port(closedMap, 0, 3)
+        val onSupplyingPort = place(supplyingMap, sapperEqid, 0, 3, 0)
+        val onClosedPort = place(closedMap, sapperEqid, 0, 3, 0)
+
+        listOf(portsOn, portsOff, null).forEach { active ->
+            GameHolder.instance = active
+            val label = "active game: ${active?.let { if (it === portsOn) "ports on" else "ports off" } ?: "none"}"
+            assertTrue(RegionalSupply.isSource(supplyingMap, supplyingPort, 0), label)
+            assertFalse(RegionalSupply.isSource(closedMap, closedPort, 0), label)
+            assertTrue(SupplyFacilities.inOrBesideCityOrPort(supplyingMap, onSupplyingPort), label)
+            assertFalse(SupplyFacilities.inOrBesideCityOrPort(closedMap, onClosedPort), label)
+        }
+    }
+
+    /** The scenario's authored option stays the authority: a later edit (a back-fill) is seen at once. */
+    @Test
+    fun theMapReadsTheScenariosOptionRatherThanACopyOfIt() {
+        val game = holderFor(world())
+        val map = game.scenario!!.map
+        val hex = port(map, 0, 3)
+        assertTrue(RegionalSupply.isSource(map, hex, 0))
+        game.scenario!!.portsNoSupply = true
+        assertFalse(RegionalSupply.isSource(map, hex, 0))
     }
 
     private fun seeEverything(map: GameMap) = map.map!!.forEach { row -> row.forEach { it.setSpotted(0, true) } }

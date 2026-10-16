@@ -14,6 +14,7 @@ import org.osada.campaign.CampaignNarrativeState
 import org.osada.campaign.EffectLimits
 import org.osada.campaign.PendingEffect
 import org.osada.campaign.ScenarioOutcomeRecord
+import org.osada.campaign.appliedIds
 import org.osada.i18n.I18n
 import org.osada.i18n.Language
 import org.osada.model.Player
@@ -212,7 +213,10 @@ class CampaignNarrativeTest {
         val player = Player().apply { prestige = 1000 }
         val effects = listOf(CampaignEffect.Prestige("kiel.choice.prisoners.prestige", 200))
 
-        assertEquals(listOf("kiel.choice.prisoners.prestige"), CampaignEffectApplier.apply(effects, player, state))
+        assertEquals(
+            listOf("kiel.choice.prisoners.prestige"),
+            CampaignEffectApplier.apply(effects, player, state).appliedIds(),
+        )
         assertEquals(1200, player.prestige)
 
         // Reopened briefing, reviewed dialogue, double-click, restored save, re-fired transition.

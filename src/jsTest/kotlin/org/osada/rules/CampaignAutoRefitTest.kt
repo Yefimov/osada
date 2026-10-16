@@ -1,14 +1,19 @@
 package org.osada.rules
 
 import org.osada.campaign.CampaignEffect
+import org.osada.campaign.CampaignEffectApplier
 import org.osada.campaign.CampaignEffectParser
+import org.osada.campaign.CampaignEffectRecovery
 import org.osada.campaign.CampaignEffectSerializer
 import org.osada.campaign.CampaignNarrative
+import org.osada.campaign.EffectOutcome
+import org.osada.campaign.OwedRetryMoment
 import org.osada.hero.HeroCampaign
 import org.osada.model.Equipment
 import org.osada.model.EquipmentData
 import org.osada.model.GameUnit
 import org.osada.model.Player
+import org.osada.model.Transport
 import org.osada.rules.ruleset.ActiveRuleset
 import org.osada.rules.ruleset.RuleKey
 import org.osada.rules.ruleset.RulesetProfileStore
@@ -188,6 +193,92 @@ class CampaignAutoRefitTest {
         assertEquals(null, CampaignAutoRefit.nextEffect(ledger, "forward1.xml", "forward2.xml"))
     }
 
+    /**
+     * A refit that throws partway through the army is undone entirely, transports included: the
+     * first formation's transport had already been topped up by `refillAmmoFuel` when the second
+     * formation failed (antipattern fix review 2026-10-16).
+     */
+    @Test
+    fun aRefitThatFailsHalfwayLeavesEveryFormationAndTransportAsItWas() {
+        Equipment.putEquipment(
+            TRANSPORT_EQID,
+            EquipmentData().apply {
+                ammo = 8
+                fuel = 40
+            },
+        )
+        val owner = player(prestige = 0)
+        val first = unit(owner, strength = 5, ammo = 1, fuel = 2)
+        first.transport =
+            Transport(TRANSPORT_EQID).apply {
+                ammo = 1
+                fuel = 2
+            }
+        val second = unit(owner, strength = 4)
+        // The real refit reaches the second formation only after it has refitted the first.
+        failReadingStrengthOnceRefitted(second, first)
+
+        val outcomes =
+            CampaignEffectApplier.apply(
+                listOf(CampaignEffect.AutoRefit("refit")),
+                owner,
+                CampaignNarrative.state,
+            )
+
+        assertIs<EffectOutcome.Failed>(outcomes.single())
+        assertEquals(listOf(5, 1, 2), listOf(first.strength, first.ammo, first.fuel))
+        assertEquals(
+            listOf(1, 2),
+            listOf(first.transport?.ammo, first.transport?.fuel),
+            "the transport rolled back too",
+        )
+    }
+
+    /**
+     * A refit that failed on entering B is owed by the run; it must not read as "B -> C already queued
+     * its refit", or every later transition loses its refit (antipattern fix review 2026-10-16).
+     */
+    @Test
+    fun aFailedRefitDoesNotStopTheNextTransitionsRefit() {
+        val owner = player(prestige = 0)
+        val formation = unit(owner, strength = 4)
+        val ledger = CampaignNarrative.state.effects
+        CampaignNarrative.queueForNextScenario(
+            "b.xml",
+            listOfNotNull(CampaignAutoRefit.nextEffect(ledger, "a.xml", "b.xml")),
+        )
+        CampaignEffectApplier.faultInjectionForTest = { _, _ -> throw IllegalStateException("injected") }
+        try {
+            CampaignNarrative.consumePendingFor("b.xml", owner)
+        } finally {
+            CampaignEffectApplier.faultInjectionForTest = null
+        }
+        assertEquals(1, ledger.owed.size, "B's refit is owed")
+
+        val next = CampaignAutoRefit.nextEffect(ledger, "b.xml", "c.xml")
+        assertIs<CampaignEffect.AutoRefit>(next, "B -> C still gets its own refit")
+        CampaignNarrative.queueForNextScenario("c.xml", listOf(next))
+        CampaignEffectRecovery.retryOwed("c.xml", owner, OwedRetryMoment.BATTLE_LOAD)
+        CampaignNarrative.consumePendingFor("c.xml", owner)
+
+        assertEquals(10, formation.strength)
+        assertTrue(ledger.owed.isEmpty() && ledger.pending.isEmpty(), "nothing is left owed or queued")
+    }
+
+    private fun failReadingStrengthOnceRefitted(
+        unit: GameUnit,
+        refittedFirst: GameUnit,
+    ) {
+        var stored = unit.strength
+        val property: dynamic = js("({})")
+        property.get = {
+            if (refittedFirst.strength == 10) throw IllegalStateException("injected second-formation failure")
+            stored
+        }
+        property.set = { value: Int -> stored = value }
+        js("Object.defineProperty")(unit, "strength", property)
+    }
+
     private fun resolved(source: RulesetSource) =
         RulesetResolver.resolve(RulesetProfileStore.builtIns().first { it.source == source })
 
@@ -214,5 +305,6 @@ class CampaignAutoRefitTest {
 
     private companion object {
         const val EQID = 9_701
+        const val TRANSPORT_EQID = 9_702
     }
 }

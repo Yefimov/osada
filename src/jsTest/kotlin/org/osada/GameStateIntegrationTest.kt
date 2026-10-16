@@ -1,6 +1,7 @@
 package org.osada
 
 import org.osada.model.Equipment
+import org.osada.model.EquipmentTestTransport
 import org.osada.model.getPlayers
 import org.osada.model.resetEquipment
 import kotlin.js.JSON
@@ -28,7 +29,7 @@ class GameStateIntegrationTest {
     @Test
     fun missionRestartRestoresImmutableOpeningCheckpoint(): Promise<Unit> {
         Equipment.resetEquipment()
-        Equipment.asyncLoad = false
+        EquipmentTestTransport.installMissingFilesAsEmpty()
         js(
             """
             if (typeof window.scenariolist === 'undefined') {
@@ -77,7 +78,7 @@ class GameStateIntegrationTest {
     @Test
     fun loadBizerteSaveRestoresScenarioPlayersAndMap(): Promise<Unit> {
         Equipment.resetEquipment()
-        Equipment.asyncLoad = false
+        EquipmentTestTransport.installMissingFilesAsEmpty()
         js(
             """
             if (typeof window.scenariolist === 'undefined') {
@@ -131,7 +132,7 @@ class GameStateIntegrationTest {
     @Test
     fun loadBizerteSaveRoundTrips(): Promise<Unit> {
         Equipment.resetEquipment()
-        Equipment.asyncLoad = false
+        EquipmentTestTransport.installMissingFilesAsEmpty()
         js(
             """
             if (typeof window.scenariolist === 'undefined') {
@@ -188,7 +189,7 @@ class GameStateIntegrationTest {
     @Test
     fun loadOperationUranusSaveRestoresScenarioPlayersAndMap(): Promise<Unit> {
         Equipment.resetEquipment()
-        Equipment.asyncLoad = false
+        EquipmentTestTransport.installMissingFilesAsEmpty()
         js(
             """
             if (typeof window.scenariolist === 'undefined') {
@@ -244,7 +245,7 @@ class GameStateIntegrationTest {
     @Test
     fun loadOperationUranusSaveRoundTrips(): Promise<Unit> {
         Equipment.resetEquipment()
-        Equipment.asyncLoad = false
+        EquipmentTestTransport.installMissingFilesAsEmpty()
         js(
             """
             if (typeof window.scenariolist === 'undefined') {

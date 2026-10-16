@@ -54,7 +54,7 @@ internal class MissionRestartCheckpoint(
             // Otherwise the first valid capture is immutable. Re-entering UI setup inside the same
             // operation must never turn a later autosave into the new "start" state.
             !replaceExisting && currentOpening() != null -> Outcome.ALREADY_TAKEN
-            else -> keep(GameStateSerializer.exportGameState(game))
+            else -> keep(markedAsMissionStart(GameStateSerializer.exportGameState(game)))
         }
 
     private fun keep(payload: String): Outcome {
@@ -170,6 +170,9 @@ internal class MissionRestartCheckpoint(
 
         /** Save key marking a battle whose opening briefing has not handed over control yet. */
         const val OPENING_PENDING_KEY = "openingPending"
+
+        /** Save key marking a Restart Mission checkpoint; an ordinary save never carries it. */
+        const val MISSION_START_KEY = "missionStartCheckpoint"
     }
 }
 
@@ -328,4 +331,15 @@ internal object MissionCheckpointStore {
 
     /** Recovery generations [confirmDurable] may free for one checkpoint before giving up. */
     private const val MAX_RELIEF_ROUNDS = 8
+}
+
+/**
+ * [payload] with [MissionRestartCheckpoint.MISSION_START_KEY] set, so restoring it is known to be the
+ * battle's start (`Game.restoredAtMissionStart`): what a campaign effect owed for the opening waits
+ * for. Outside the class, which is at its function budget.
+ */
+private fun markedAsMissionStart(payload: String): String {
+    val saved = JSON.parse<dynamic>(payload)
+    saved[MissionRestartCheckpoint.MISSION_START_KEY] = true
+    return JSON.stringify(saved)
 }

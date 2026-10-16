@@ -1,6 +1,5 @@
 package org.osada.rules
 
-import org.osada.GameHolder
 import org.osada.MovMethod
 import org.osada.RoadType
 import org.osada.TerrainType
@@ -237,7 +236,7 @@ internal object RegionalSupply {
         side: Int,
     ): Boolean {
         val owned = hex.owner != -1 && map.getPlayer(hex.owner).side == side
-        val portsSupply = GameHolder.instance?.scenario?.portsNoSupply != true
+        val portsSupply = map.ruleContext.portsSupply
         val held = hex.unit?.player?.side == side
         return when {
             hex.isWorking(TerrainType.CITY.value) -> owned

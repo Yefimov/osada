@@ -21,7 +21,6 @@ object Equipment {
     // key (which merged eqids a given campaign/scenario may purchase -- see [availabilityMap]).
     const val UNITED_NAME = "eqp-united"
     var name: String = DEFAULT_NAME
-    var equipmentToLoad: Int = 0
     val equipmentToLoadSet: MutableSet<Int> = mutableSetOf()
 
     // Per-campaign purchase/upgrade/prototype allowlist (tools/eqp-merge/.../availability.json).
@@ -31,7 +30,11 @@ object Equipment {
     internal var availabilityLoadAttempted: Boolean = false
 
     internal var asyncLoad: Boolean = true
-    internal var loadCallback: (() -> Unit)? = null
+    internal var transport: EquipmentFileTransport = XhrEquipmentTransport
+
+    /** Which [addPlayersEquipment] call is current. A response from an older one changes nothing. */
+    internal var loadGeneration: Int = 0
+    internal val inFlightRequests: MutableList<() -> Unit> = mutableListOf()
 
     fun hasEquipment(eqid: Int): Boolean = equipmentMap.containsKey(eqid)
 

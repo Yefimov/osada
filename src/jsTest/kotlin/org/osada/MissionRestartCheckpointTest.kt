@@ -3,6 +3,7 @@ package org.osada
 import kotlinx.browser.localStorage
 import kotlinx.browser.window
 import org.osada.model.Equipment
+import org.osada.model.EquipmentTestTransport
 import org.osada.model.getPlayers
 import org.osada.model.resetEquipment
 import org.osada.save.LocalStorageSaveSnapshotStore
@@ -40,7 +41,7 @@ class MissionRestartCheckpointTest {
                 .associateWith { localStorage.getItem(it)!! }
         localStorage.clear()
         Equipment.resetEquipment()
-        Equipment.asyncLoad = false
+        EquipmentTestTransport.installMissingFilesAsEmpty()
         js(
             """
             if (typeof window.scenariolist === 'undefined') {
