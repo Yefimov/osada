@@ -2164,8 +2164,8 @@ body.osada-layout-phone .osada-sb-toggles .osada-drawer-close {
     box-shadow: -10px 0 8px -2px var(--osada-metal-800, #16181c);
 }
 
-/* Supply-area legend (`ui/SupplyAreaLegend`): under the mobile top bar, inside the safe area. The
- * phone keeps only the keys and the selected unit's line -- the note's wording is in the Supply
+/* Supply legend (`ui/SupplyAreaLegend`): under the mobile top bar, inside the safe area. The
+ * phone keeps only the explained hex -- the mode line is in the Supply
  * button's help and the manual, and at 667x375 every row of map counts. */
 body.osada-layout-phone .osada-supply-legend,
 body.osada-layout-tablet .osada-supply-legend {
@@ -2179,6 +2179,6 @@ body.osada-layout-phone .osada-supply-legend {
     font-size: 10px;
 }
 
-body.osada-layout-phone .osada-supply-legend__note {
+body.osada-layout-phone .osada-supply-legend__mode {
     display: none;
 }

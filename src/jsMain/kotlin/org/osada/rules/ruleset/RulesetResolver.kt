@@ -19,9 +19,16 @@ object RulesetResolver {
      * would record OSADA's defaults as though the author had chosen them.
      */
     fun resolve(profile: RulesetProfile): ResolvedRuleset {
-        val rules =
+        val reduced =
             RuleKey.entries.associateWith { rule ->
                 reduceForAvailability(rule, requestedRule(profile, rule))
+            }
+        // Last of the value steps: a rule another one pins (`RULE_FORCED`) runs pinned, whatever
+        // the profile asked, which `requested` keeps.
+        val rules =
+            reduced.mapValues { (rule, resolved) ->
+                forcedValue(rule) { other -> reduced.getValue(other).effective }
+                    ?.let { resolved.copy(effective = it) } ?: resolved
             }
         return ResolvedRuleset(
             id = profile.id,
@@ -149,6 +156,10 @@ object RulesetResolver {
         when (rule) {
             in SCENARIO_AUTHORED -> ResolvedRule(1, 1, RuleProvenance.SCENARIO_AUTHORED)
             in OSADA_ONLY -> ResolvedRule(0, 0, RuleProvenance.NOT_OPEN_GENERAL)
+            in OPEN_GENERAL_VALUES ->
+                OPEN_GENERAL_VALUES.getValue(rule).let { ResolvedRule(it, it, RuleProvenance.OPEN_GENERAL_RULE) }
+            in EARLIER_BASELINE ->
+                EARLIER_BASELINE.getValue(rule).let { ResolvedRule(it, it, RuleProvenance.EARLIER_BASELINE) }
             else -> RulesetDefaults.OSADA.getValue(rule).let { ResolvedRule(it, it, RuleProvenance.OSADA_DEFAULT) }
         }
 
@@ -156,11 +167,41 @@ object RulesetResolver {
      * OSADA inventions that OSADA Default runs and Author's Vision must not.
      *
      * [RuleKey.CRATERS] since schema 24, when OSADA Default turned it on: Open General has no
-     * crater, so following the content means not having one. A custom profile that names no value
-     * for it follows Author's Vision here too; one that sets it keeps what it set.
+     * crater, so following the content means not having one. [RuleKey.REGIONAL_SUPPLY] since
+     * 2026-10-16, on the same terms: Open General has no route-limited supply, and
+     * [RuleKey.RAIL_DEMOLITION] the same day: its railways are map data nothing can touch. A custom profile
+     * that names no value for one follows Author's Vision here too; one that sets it keeps what it
+     * set.
      * (`combat_support_min_bar` was the first member, until schema 21 retired it.)
      */
-    private val OSADA_ONLY = setOf(RuleKey.CRATERS)
+    private val OSADA_ONLY = setOf(RuleKey.CRATERS, RuleKey.REGIONAL_SUPPLY, RuleKey.RAIL_DEMOLITION)
+
+    /**
+     * Rules OSADA Default turned on on 2026-10-16 (owner) that Author's Vision -- the launch
+     * default -- keeps at the value it ran before, until that profile is decided on its own. All
+     * three are Open General's own rules (6.23, and owned installations spotting), so this is a
+     * hold, not a claim about Open General.
+     */
+    private val EARLIER_BASELINE =
+        mapOf(
+            RuleKey.SNOW_FUEL to 0,
+            RuleKey.DRY_UNIT_PENALTIES to 0,
+            RuleKey.INSTALLATION_SPOTTING to 0,
+        )
+
+    /**
+     * Open General rules with no efile key whose value OSADA Default has changed, so Author's
+     * Vision has to name Open General's value instead of inheriting OSADA's.
+     *
+     * [RuleKey.WEATHER_GROUNDS_AIRCRAFT] since 2026-10-16: OSADA Default lets aircraft attack in
+     * bad weather; Open General's manual keeps them grounded. [RuleKey.MINEFIELDS] the same day:
+     * OSADA Default lays them; in Open General they are an optional rule (9.9), off unless asked.
+     */
+    private val OPEN_GENERAL_VALUES =
+        mapOf(
+            RuleKey.WEATHER_GROUNDS_AIRCRAFT to 1,
+            RuleKey.MINEFIELDS to 0,
+        )
 
     /**
      * "On" means "allow the slots this efile defines" and can never invent definitions the content

@@ -2,11 +2,13 @@ package org.osada.ui
 
 import kotlinx.browser.document
 import org.osada.i18n.I18n
+import org.osada.rules.ruleset.RULE_FORCED
 import org.osada.rules.ruleset.RULE_REQUIRES
 import org.osada.rules.ruleset.ResolvedRuleset
 import org.osada.rules.ruleset.RuleKey
 import org.osada.rules.ruleset.RulesetProfile
 import org.osada.rules.ruleset.RulesetProfileStore
+import org.osada.rules.ruleset.forcedValue
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.HTMLSelectElement
@@ -159,6 +161,17 @@ internal object RulesEditorWindow {
             val control = row.querySelector("input, select") as? HTMLElement ?: return@forEach
             control.asDynamic().disabled = note != null
             control.title = note.orEmpty()
+        }
+        // A pinned rule shows the value it will run with and cannot be changed; its draft value is
+        // left alone and shows again once the pin lets go.
+        RULE_FORCED.keys.forEach { rule ->
+            val row = window.querySelector("[data-rule=\"${rule.key}\"]") as? HTMLElement ?: return@forEach
+            val input = row.querySelector("input[type=checkbox]") as? HTMLInputElement ?: return@forEach
+            val forced = forcedValue(rule) { other -> current(other) }
+            row.classList.toggle("osadaRulesRow--forced", forced != null)
+            input.disabled = forced != null
+            input.checked = (forced ?: current(rule)) != 0
+            input.title = forcedRuleNote(rule) { other -> current(other) }.orEmpty()
         }
     }
 

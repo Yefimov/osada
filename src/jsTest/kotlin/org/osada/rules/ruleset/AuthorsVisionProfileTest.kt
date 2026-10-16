@@ -85,6 +85,86 @@ class AuthorsVisionProfileTest {
         assertEquals(RuleProvenance.NOT_OPEN_GENERAL, authorsVision().rule(RuleKey.CRATERS).provenance)
     }
 
+    /** 2026-10-16 (owner): OSADA Default's supply radiates from the side's own cities, ports and
+     *  stations; Author's Vision keeps OSADA's route rule off, as Open General has none. */
+    @Test
+    fun regionalSupplyIsOnInOsadaDefaultAndOffInAuthorsVision() {
+        assertEquals(1, osadaDefault().effective(RuleKey.REGIONAL_SUPPLY))
+        assertEquals(0, authorsVision().effective(RuleKey.REGIONAL_SUPPLY))
+        assertEquals(RuleProvenance.NOT_OPEN_GENERAL, authorsVision().rule(RuleKey.REGIONAL_SUPPLY).provenance)
+    }
+
+    /** 2026-10-16 (owner): OSADA Default flies aircraft in bad weather, fire halved; Author's
+     *  Vision keeps Open General's grounding. */
+    @Test
+    fun osadaDefaultFliesInBadWeatherAuthorsVisionGrounds() {
+        assertEquals(0, osadaDefault().effective(RuleKey.WEATHER_GROUNDS_AIRCRAFT))
+        assertEquals(1, osadaDefault().effective(RuleKey.WEATHER_HALVES_AIR_GROUND))
+        assertEquals(1, authorsVision().effective(RuleKey.WEATHER_GROUNDS_AIRCRAFT))
+        assertEquals(
+            RuleProvenance.OPEN_GENERAL_RULE,
+            authorsVision().rule(RuleKey.WEATHER_GROUNDS_AIRCRAFT).provenance,
+        )
+    }
+
+    /** 2026-10-16 (owner): the supply-and-position set OSADA Default turned on. Author's Vision
+     *  keeps its earlier values for the three OG rules and leaves OSADA's railway demolition off. */
+    @Test
+    fun osadaDefaultRunsTheLogisticsSetAuthorsVisionHolds() {
+        val osada = osadaDefault()
+        val authors = authorsVision()
+        listOf(RuleKey.SNOW_FUEL, RuleKey.DRY_UNIT_PENALTIES, RuleKey.INSTALLATION_SPOTTING).forEach { rule ->
+            assertEquals(1, osada.effective(rule), rule.key)
+            assertEquals(0, authors.effective(rule), rule.key)
+            assertEquals(RuleProvenance.EARLIER_BASELINE, authors.rule(rule).provenance, rule.key)
+        }
+        assertEquals(1, osada.effective(RuleKey.RAIL_DEMOLITION))
+        assertEquals(1, osada.effective(RuleKey.BUILD_AND_REPAIR))
+        assertEquals(0, authors.effective(RuleKey.RAIL_DEMOLITION))
+        assertEquals(RuleProvenance.NOT_OPEN_GENERAL, authors.rule(RuleKey.RAIL_DEMOLITION).provenance)
+    }
+
+    /** 2026-10-16 (owner): OSADA Default lays minefields; Author's Vision keeps OG's optional rule off. */
+    @Test
+    fun minefieldsAreOnInOsadaDefaultAndOffInAuthorsVision() {
+        assertEquals(1, osadaDefault().effective(RuleKey.MINEFIELDS))
+        assertEquals(0, authorsVision().effective(RuleKey.MINEFIELDS))
+        assertEquals(RuleProvenance.OPEN_GENERAL_RULE, authorsVision().rule(RuleKey.MINEFIELDS).provenance)
+    }
+
+    /** 2026-10-16 (owner): aircraft attacking in bad weather always fire through it at half. */
+    @Test
+    fun aircraftInBadWeatherAlwaysHalveTheirFire() {
+        val aviation = RulesetResolver.resolve(RulesetProfileStore.byId(RulesetProfile.AVIATION_TRIAL_ID)!!)
+        assertEquals(0, aviation.effective(RuleKey.WEATHER_GROUNDS_AIRCRAFT))
+        assertEquals(1, aviation.effective(RuleKey.WEATHER_HALVES_AIR_GROUND))
+
+        val asked =
+            RulesetProfile(
+                "custom-no-halving",
+                "No halving",
+                overrides = mapOf(RuleKey.WEATHER_GROUNDS_AIRCRAFT to 0, RuleKey.WEATHER_HALVES_AIR_GROUND to 0),
+            )
+        val pinned = RulesetResolver.resolve(asked).rule(RuleKey.WEATHER_HALVES_AIR_GROUND)
+        assertEquals(1, pinned.effective, "flying in bad weather pins the halving on")
+        assertEquals(0, pinned.requested, "what the profile asked is kept")
+
+        val grounded =
+            RulesetProfile(
+                "custom-grounded",
+                "Grounded",
+                overrides =
+                    mapOf(
+                        RuleKey.WEATHER_HALVES_AIR_GROUND to 0,
+                    ),
+            )
+        assertEquals(
+            0,
+            RulesetResolver.resolve(grounded).effective(RuleKey.WEATHER_HALVES_AIR_GROUND),
+            "free otherwise",
+        )
+    }
+
     @Test
     fun aCustomProfileKeepsItsExplicitCraterChoice() {
         val on = RulesetResolver.resolve(RulesetProfile("custom-on", "On", overrides = mapOf(RuleKey.CRATERS to 1)))
@@ -147,9 +227,10 @@ class AuthorsVisionProfileTest {
         val resolved = authorsVision()
 
         // Nothing in the content asks for these, so Author's Vision has nobody to defer to.
+        // (Minefields left this list on 2026-10-16: OSADA Default lays them, Author's Vision keeps
+        // them off by name -- `minefieldsAreOnInOsadaDefaultAndOffInAuthorsVision`.)
         listOf(
             RuleKey.COUNTERBATTERY,
-            RuleKey.MINEFIELDS,
             RuleKey.NAVAL_CRITICAL_HITS,
         ).forEach { rule ->
             assertEquals(0, resolved.effective(rule), "${rule.key} has no per-scenario switch")

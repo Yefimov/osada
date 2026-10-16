@@ -293,7 +293,7 @@ class BarrageTest : OgRulesTestHarness() {
      *  what Open General Fidelity must keep. */
     @Test
     fun aRailwayIsUntouchedWhileTheRailRuleIsOff() {
-        val map = barrageWorld()
+        val map = barrageWorld(RuleKey.RAIL_DEMOLITION to 0)
         val gun = place(map, howitzerEqid, 2, 2, side = 0)
         map.map!![2][5].rail = PARTIAL_ROAD_MASK
 

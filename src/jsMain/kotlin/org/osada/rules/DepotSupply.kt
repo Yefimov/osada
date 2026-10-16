@@ -98,7 +98,7 @@ object DepotSupply {
      * would be disabled"*. 10 and 14 follow the same rule. The page's "12 (1+2+4+8)" row is a typo
      * (that sum is 15); the bits are read independently and no 12-specific meaning is invented.
      */
-    private fun depotsEnabled(): Boolean {
+    internal fun depotsEnabled(): Boolean {
         val m = mode()
         return m and MODE_DEPOTS != 0 || m and MODE_CITIES == 0
     }
@@ -167,7 +167,7 @@ object DepotSupply {
             }
     }
 
-    private fun serves(
+    internal fun serves(
         depot: GameUnit,
         side: Int,
         recipientIsDepot: Boolean,

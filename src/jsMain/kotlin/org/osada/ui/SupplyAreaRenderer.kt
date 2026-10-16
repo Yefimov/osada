@@ -3,31 +3,37 @@ package org.osada.ui
 import kotlin.js.json
 
 /**
- * Paints the Supply toggle's field ([SupplyAreaOverlay]) as a flat translucent wash per band.
+ * Paints the Supply toggle's field ([SupplyAreaOverlay]) as a flat translucent wash per hex, its
+ * hue running from red at 0% of a full refill through amber to green at 100%.
  *
  * A wash rather than a hatch: the Artillery and Range overlays own the hatched inks and may be on
  * at the same time, and their strokes stay readable over a flat tint. Drawn first of all the
- * per-cell layers, under the hatches, the sprites and every selection ring. Each band steps down
- * in lightness as well as hue (pale teal, amber, orange, dark violet), so it still reads in
- * greyscale. The legend swatches in `osada-theme.css` (`.osada-supply-swatch--*`) repeat these
- * colours; change both together.
+ * per-cell layers, under the hatches, the sprites and every selection ring. Poorer supply is also
+ * drawn a little more opaque, so the scale still reads without colour vision.
  */
 internal class SupplyAreaRenderer(
     private val rc: RenderContext,
 ) {
     companion object {
-        private val COLORS =
-            mapOf(
-                SupplyAreaOverlay.Band.FULL to "rgba(84, 168, 176, 0.20)",
-                SupplyAreaOverlay.Band.REDUCED to "rgba(226, 182, 64, 0.30)",
-                SupplyAreaOverlay.Band.LOW to "rgba(222, 112, 40, 0.36)",
-                SupplyAreaOverlay.Band.CUT to "rgba(70, 30, 96, 0.46)",
-            )
+        /** Percentages are drawn in steps of this many, so at most 21 styles are ever built. */
+        private const val STEP = 5
+        private const val PERCENT = 100
+        private const val GREEN_HUE = 120.0
+        private const val ALPHA_FULL = 0.24
+        private const val ALPHA_EMPTY = 0.42
+
+        /** The wash for [percent] (0..100): hue 0 (red) to 120 (green). */
+        fun color(percent: Int): String {
+            val p = percent.coerceIn(0, PERCENT)
+            val hue = GREEN_HUE * p / PERCENT
+            val alpha = ALPHA_EMPTY - (ALPHA_EMPTY - ALPHA_FULL) * p / PERCENT
+            return "hsla(${hue.toInt()}, 72%, 46%, ${(alpha * PERCENT).toInt() / PERCENT.toDouble()})"
+        }
     }
 
-    private val styles = HashMap<SupplyAreaOverlay.Band, dynamic>()
+    private val styles = HashMap<Int, dynamic>()
 
-    /** Washes ([row], [col]) in its band's colour; nothing when the overlay is off or the hex is
+    /** Washes ([row], [col]) by its share; nothing when the overlay is off or the hex is
      *  unshaded. [x]/[y] are the hex's screen anchor. */
     fun drawCell(
         frame: RenderFrame,
@@ -36,14 +42,15 @@ internal class SupplyAreaRenderer(
         x: Double,
         y: Double,
     ) {
-        val band = frame.supplyArea?.bands?.getOrNull(row * frame.cols + col) ?: return
-        rc.drawHex(rc.hexesCtx, x, y, style(band))
+        val percent = frame.supplyArea?.percents?.getOrNull(row * frame.cols + col) ?: return
+        if (percent == SupplyAreaOverlay.UNSHADED) return
+        rc.drawHex(rc.hexesCtx, x, y, style((percent + STEP / 2) / STEP * STEP))
     }
 
-    private fun style(band: SupplyAreaOverlay.Band): dynamic =
-        styles.getOrPut(band) {
+    private fun style(percent: Int): dynamic =
+        styles.getOrPut(percent) {
             json(
-                "fillColor" to COLORS[band],
+                "fillColor" to color(percent),
                 "lineColor" to null,
                 // 0 makes [HexDrawer.stroke] return before touching the context: a fill only.
                 "lineWidth" to 0,

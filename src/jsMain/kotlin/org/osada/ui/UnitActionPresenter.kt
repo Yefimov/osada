@@ -165,19 +165,27 @@ internal object UnitActionPresenter {
         return lines
     }
 
-    fun supplyFactorLines(context: SupplyContext): List<Line> {
+    /** [withTotal] false leaves out the closing "Effective supply" line, for a caller that already
+     *  states the number in its own heading (the Supply map legend). */
+    fun supplyFactorLines(
+        context: SupplyContext,
+        withTotal: Boolean = true,
+    ): List<Line> {
         val lines = mutableListOf<Line>()
         when (context.source) {
             SupplySource.AIRFIELD_CARRIER -> lines += Line(DIM, I18n.t("unit_info.supply_factor.airfield"))
             SupplySource.NAVAL -> lines += Line(DIM, I18n.t("unit_info.supply_factor.naval"))
             SupplySource.DEPOT -> lines += Line(GOOD, I18n.t("unit_info.supply_factor.depot"))
             SupplySource.NONE -> return lines
-            SupplySource.GROUND -> lines += groundFactorLines(context)
+            SupplySource.GROUND -> lines += groundFactorLines(context, withTotal)
         }
         return lines
     }
 
-    private fun groundFactorLines(context: SupplyContext): List<Line> {
+    private fun groundFactorLines(
+        context: SupplyContext,
+        withTotal: Boolean,
+    ): List<Line> {
         val factor = context.terrainFactor ?: return emptyList()
         val lines = mutableListOf<Line>()
         lines +=
@@ -210,7 +218,9 @@ internal object UnitActionPresenter {
                 )
         }
         regionalSupplyLine(context)?.let { (tone, text) -> lines += Line(tone, text) }
-        lines += Line(DIM, I18n.t("unit_info.supply_factor.total", mapOf("value" to context.efficiencyPercent)))
+        if (withTotal) {
+            lines += Line(DIM, I18n.t("unit_info.supply_factor.total", mapOf("value" to context.efficiencyPercent)))
+        }
         return lines
     }
 

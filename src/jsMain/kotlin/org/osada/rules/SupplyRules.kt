@@ -65,15 +65,18 @@ object SupplyRules {
         unit: GameUnit,
         full: Boolean,
     ): Supply {
-        val ammoNeeded = maxAmmo(unit) - unit.ammo
-        val fuelNeeded = maxFuel(unit) - unit.fuel
+        // Deficits, never negative: a stock already at (or, as authored or saved, above) its
+        // capacity needs nothing and is not reduced. The action is offered when ANY of the four is
+        // short, so each one has to be judged on its own (supply review 2026-10-16).
+        val ammoNeeded = SupplyGain.deficit(maxAmmo(unit), unit.ammo)
+        val fuelNeeded = SupplyGain.deficit(maxFuel(unit), unit.fuel)
         if (UnitPredicates.isAir(unit) || UnitPredicates.isSea(unit)) return Supply(ammoNeeded, fuelNeeded, 0, 0)
         var transportAmmoNeeded = 0
         var transportFuelNeeded = 0
         unit.transport?.let { tr ->
             val trData = tr.unitData()
-            transportAmmoNeeded = trData.ammo - tr.ammo
-            transportFuelNeeded = trData.fuel - tr.fuel
+            transportAmmoNeeded = SupplyGain.deficit(trData.ammo, tr.ammo)
+            transportFuelNeeded = SupplyGain.deficit(trData.fuel, tr.fuel)
         }
         val pos = unit.getPos()
         val hex = unit.getHex()
@@ -114,13 +117,13 @@ object SupplyRules {
                     }
                 // JS rounds (not truncates) and clamps only ammo/fuel to a minimum of 1;
                 // the transport values are rounded as-is (0 stays 0 for a transportless unit).
-                val ammo = kotlin.math.max(1.0, ammoNeeded * terrainMod)
-                val fuel = kotlin.math.max(1.0, fuelNeeded * terrainMod)
+                // The minimum of 1 is for a stock that is actually short: a full one gains nothing,
+                // and no gain exceeds the room left.
                 Supply(
-                    ammo.roundToInt(),
-                    fuel.roundToInt(),
-                    (transportAmmoNeeded * terrainMod).roundToInt(),
-                    (transportFuelNeeded * terrainMod).roundToInt(),
+                    SupplyGain.mainGain(ammoNeeded, terrainMod),
+                    SupplyGain.mainGain(fuelNeeded, terrainMod),
+                    SupplyGain.transportGain(transportAmmoNeeded, terrainMod),
+                    SupplyGain.transportGain(transportFuelNeeded, terrainMod),
                 )
             }
         }

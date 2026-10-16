@@ -1218,20 +1218,24 @@
                 <dd data-mkey="field.tools.grid.dd">Draws the hex outlines, which makes counting range and
                     adjacency exact instead of approximate.</dd>
                 <dt data-mkey="field.tools.firerange.dt">Range of fire — <kbd>G</kbd></dt>
-                <dd data-mkey="field.tools.firerange.dd">The sidebar's <em>Range</em> button outlines, in upright brass
+                <dd data-mkey="field.tools.firerange.dd">The <kbd>G</kbd> key outlines, in upright brass
                     hatching, every hex within weapon range of the selected formation — or, with nothing selected,
                     of the enemy whose card you opened, while you can still see it. It is distance only: line of
                     sight, the target's layer, weather and ammunition can still refuse a shot inside it.</dd>
-                <dt data-mkey="field.tools.supplyarea.dt">Supply area — <kbd>Q</kbd></dt>
-                <dd data-mkey="field.tools.supplyarea.dd">Only in battles played with the optional
-                    <em>Regional supply</em> rule. The sidebar's <em>Supply</em> button tints every hex by how much
-                    of a refill the route back to one of your cities, ports or stations lets through: teal is the
-                    full refill, amber 60% or more, orange less, violet cut off (the 20% emergency minimum). Only
-                    enemies you have spotted block a route, so the tint never gives away a hidden unit. It shows the
-                    route's share, not the refill itself: the hex's own terrain, the ground and adjacent enemies can
-                    lower it further, and a friendly depot alongside restores the full refill. With one of your
-                    ground formations selected, the legend quotes both numbers. On a phone the button sits in the
-                    drawer's row of view switches; swipe the row if it is out of sight.</dd>
+                <dt data-mkey="field.tools.supplyarea.dt">Supply — <kbd>Q</kbd></dt>
+                <dd data-mkey="field.tools.supplyarea.dd">The sidebar's <em>Supply</em> button tints every hex
+                    you can see by the share of a full refill one of your ground formations would get there, from
+                    green (all of it) through amber to red (none). It is the number the Supply action uses: the
+                    hex's terrain, a road or railway, the ground, and the spotted enemies beside it, capped by the
+                    route back to one of your own cities, ports or stations: the further and the more contested
+                    the way home, the redder the hex. A city the enemy holds feeds only the enemy. A friendly depot
+                    alongside restores the full refill, so an advance has to bring its supply with it. This is the
+                    <em>Regional supply</em> rule, on in OSADA Default; a ruleset that switches it off (Author's
+                    Vision does) leaves only the hex's own terms, and distance from a city stops mattering. Hexes in or beside the fog of war stay untinted, and only
+                    spotted enemies count, so the colours never give away a hidden unit. Click or right-click a hex
+                    and the legend lists every term behind its number (or why it has none); with nothing clicked
+                    it explains the selected formation's hex. On a phone the button sits in the drawer's row of
+                    view switches; swipe the row if it is out of sight.</dd>
                 <dt data-mkey="field.tools.hidenumbers.dt">Hide numbers</dt>
                 <dd data-mkey="field.tools.hidenumbers.dd">A Gameplay setting for the older, less transparent feel:
                     counters lose their strength figure, the attack forecast loses its casualty estimate and the
@@ -1357,7 +1361,8 @@
 
             <h3 data-mkey="move.mines.h">Minefields</h3>
             <p data-mkey="move.mines.p1">Minefields are a hex property, not a formation. They exist only when the
-                campaign's ruleset turns them on, and they are <strong>off by default</strong>.</p>
+                ruleset turns them on: <strong>on in OSADA Default</strong>, off in Author's Vision (in Open
+                General they are an optional rule).</p>
             <p data-mkey="move.mines.p2">When they are on: entering a field you have <em>detected</em> costs the rest
                 of your movement and no strength; entering one you have <em>not</em> also costs strength and reveals
                 the field in the same instant. A formation standing in a minefield has one movement point and reduced
@@ -2026,7 +2031,9 @@
                 </li>
             </ul>
             <p data-mkey="wx.sky.p">Four rules follow from bad weather, and each is separately switchable in the
-                ruleset. All four ship <strong>on</strong>.</p>
+                ruleset. All four are <strong>on</strong> in Author's Vision. OSADA Default switches the first
+                one off: aircraft may attack in bad weather, and their fire through it is then always halved
+                (the second rule cannot be switched off while the first is).</p>
             <ul>
                 <li data-mkey="wx.sky.1"><strong>Aircraft are grounded</strong> in overcast, rain or snow: they
                     cannot <em>initiate</em> an attack, though they still defend themselves.
@@ -2231,7 +2238,7 @@
                     <tr><th scope="row">Attachments</th><td><code>attachments</code></td><td data-mkey="rs.k.att">Set by the equipment file. Most campaigns define none.</td></tr>
                     <tr><th scope="row">Supply model</th><td><code>supply_model</code></td><td data-mkey="rs.k.sup">Per-terrain supply factors where the content ships them.</td></tr>
                     <tr><th scope="row">Stalin regime</th><td><code>stalin_regime</code></td><td data-mkey="rs.k.stalin">Off unless the campaign asks for it.</td></tr>
-                    <tr><th scope="row">Bad weather grounds aircraft</th><td><code>weather_grounds_aircraft</code></td><td data-mkey="rs.k.wga"><strong>On</strong></td></tr>
+                    <tr><th scope="row">Bad weather grounds aircraft</th><td><code>weather_grounds_aircraft</code></td><td data-mkey="rs.k.wga"><strong>On</strong> (OSADA Default: off — aircraft fly, their fire halved)</td></tr>
                     <tr><th scope="row">Bad weather halves fire between air and ground</th><td><code>weather_halves_air_ground</code></td><td data-mkey="rs.k.whag"><strong>On</strong></td></tr>
                     <tr><th scope="row">Rain and snow favour every defender</th><td><code>weather_defense_bonus</code></td><td data-mkey="rs.k.wdb"><strong>On</strong></td></tr>
                     <tr><th scope="row">Bad weather shortens sight for everyone</th><td><code>weather_halves_spotting</code></td><td data-mkey="rs.k.whs"><strong>On</strong></td></tr>
@@ -2239,20 +2246,20 @@
                     <tr><th scope="row">Turns of weather before the ground shifts</th><td><code>ground_change_turns</code></td><td data-mkey="rs.k.gct">3 turns</td></tr>
                     <tr><th scope="row">Replacements dilute experience</th><td><code>replacement_experience</code></td><td data-mkey="rs.k.re"><strong>Diluted</strong></td></tr>
                     <tr><th scope="row">Guns must fire before they move</th><td><code>heavy_move_fire</code></td><td data-mkey="rs.k.hmf">Off — either order</td></tr>
-                    <tr><th scope="row">Snow doubles fuel use</th><td><code>snow_fuel</code></td><td data-mkey="rs.k.sf">Off</td></tr>
+                    <tr><th scope="row">Snow doubles fuel use</th><td><code>snow_fuel</code></td><td data-mkey="rs.k.sf">Off (OSADA Default: on)</td></tr>
                     <tr><th scope="row">Distant supporting fire is halved</th><td><code>support_fire_range_falloff</code></td><td data-mkey="rs.k.sff">Off — always full strength</td></tr>
-                    <tr><th scope="row">Empty units fight worse</th><td><code>dry_unit_penalties</code></td><td data-mkey="rs.k.dup">Off</td></tr>
-                    <tr><th scope="row">Minefields</th><td><code>minefields</code></td><td data-mkey="rs.k.mf">Off</td></tr>
+                    <tr><th scope="row">Empty units fight worse</th><td><code>dry_unit_penalties</code></td><td data-mkey="rs.k.dup">Off (OSADA Default: on)</td></tr>
+                    <tr><th scope="row">Minefields</th><td><code>minefields</code></td><td data-mkey="rs.k.mf">Off (OSADA Default: on)</td></tr>
                     <tr><th scope="row">Aircraft fuel model</th><td><code>air_fuel</code></td><td data-mkey="rs.k.af">Off — dry aircraft are grounded, not lost</td></tr>
                     <tr><th scope="row">Combat initiative</th><td><code>initiative_model</code></td><td data-mkey="rs.k.im"><strong>Equipment, terrain, experience and chance</strong></td></tr>
                     <tr><th scope="row">Spotted hexes stay spotted</th><td><code>spotting_memory</code></td><td data-mkey="rs.k.sm">Off — visibility follows your units</td></tr>
-                    <tr><th scope="row">Cities and airfields watch</th><td><code>installation_spotting</code></td><td data-mkey="rs.k.is">Off</td></tr>
+                    <tr><th scope="row">Cities and airfields watch</th><td><code>installation_spotting</code></td><td data-mkey="rs.k.is">Off (OSADA Default: on)</td></tr>
                     <tr><th scope="row">Idle ground units resupply anywhere</th><td><code>ground_auto_supply</code></td><td data-mkey="rs.k.gas">Off — only in a city</td></tr>
 <tr><th scope="row">Counterbattery fire</th><td><code>counterbattery</code></td><td data-mkey="rs.k.cb">Off</td></tr>
 <tr><th scope="row">Extended line of sight</th><td><code>extended_los</code></td><td data-mkey="rs.k.elos">As each scenario decides</td></tr>
 <tr><th scope="row">Air zone of control</th><td><code>air_zoc</code></td><td data-mkey="rs.k.azoc">As each scenario decides</td></tr>
 <tr><th scope="row">Barrage</th><td><code>barrage</code></td><td data-mkey="rs.k.bar">As each scenario decides</td></tr>
-<tr><th scope="row">Build, repair and demolition</th><td><code>build_and_repair</code></td><td data-mkey="rs.k.bnr">As each scenario decides</td></tr>
+<tr><th scope="row">Build, repair and demolition</th><td><code>build_and_repair</code></td><td data-mkey="rs.k.bnr">As each scenario decides (OSADA Default: on)</td></tr>
 <tr><th scope="row">Extended naval rules</th><td><code>extended_naval</code></td><td data-mkey="rs.k.en">As each scenario decides</td></tr>
 <tr><th scope="row">Naval critical hits</th><td><code>naval_critical_hits</code></td><td data-mkey="rs.k.nch">Off</td></tr>
 <tr><th scope="row">Shell craters</th><td><code>craters</code></td><td data-mkey="rs.k.cr">Off</td></tr>
@@ -2329,7 +2336,7 @@
                 <li data-command="hex_grid"><kbd>H</kbd> &mdash; Hex grid</li>
                 <li data-command="artillery_range"><kbd>F</kbd> &mdash; Artillery range</li>
                 <li data-command="fire_range"><kbd>G</kbd> &mdash; Range of fire of the selected unit</li>
-                <li data-command="supply_area"><kbd>Q</kbd> &mdash; Supply area (Regional supply rule only)</li>
+                <li data-command="supply_area"><kbd>Q</kbd> &mdash; Supply</li>
                 <li data-command="map_labels"><kbd>L</kbd> &mdash; Optional objective labels</li>
                 <li data-command="strategic_map"><kbd>Z</kbd> &mdash; Strategic map</li>
                 <li data-command="zoom_in"><kbd>+ / =</kbd> &mdash; Zoom in</li>

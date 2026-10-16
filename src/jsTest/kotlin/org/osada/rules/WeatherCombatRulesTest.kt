@@ -101,7 +101,9 @@ class WeatherCombatRulesTest {
                 name = "No weather",
                 source = RulesetSource.CUSTOM,
                 schemaVersion = RULESET_SCHEMA_VERSION,
-                effective = RulesetDefaults.OSADA + (rule to 0),
+                // All four on as the baseline, whatever OSADA Default ships, so each test turns off
+                // exactly the one it names.
+                effective = RulesetDefaults.OSADA + ALL_FOUR.associateWith { 1 } + (rule to 0),
             ),
         )
     }
@@ -341,16 +343,24 @@ class WeatherCombatRulesTest {
         assertEquals(2, WeatherCombatRules.spotRange(unit(tankEqid), 4), "spotting still on")
     }
 
-    /** Every weather rule ships ON, so a player who never opens the Rules window sees OG's rules. */
+    /** OSADA Default ships three of OG's weather rules on and lets aircraft fly in bad weather
+     *  (owner, 2026-10-16), their fire through it halved; Author's Vision keeps OG's grounding
+     *  (`AuthorsVisionProfileTest`). */
     @Test
-    fun allFourShipEnabled() {
-        listOf(
-            RuleKey.WEATHER_GROUNDS_AIRCRAFT,
-            RuleKey.WEATHER_HALVES_AIR_GROUND,
-            RuleKey.WEATHER_DEFENSE_BONUS,
-            RuleKey.WEATHER_HALVES_SPOTTING,
-        ).forEach { rule ->
+    fun osadaDefaultFliesAircraftAndKeepsTheOtherThree() {
+        assertEquals(0, RulesetDefaults.OSADA.getValue(RuleKey.WEATHER_GROUNDS_AIRCRAFT))
+        (ALL_FOUR - RuleKey.WEATHER_GROUNDS_AIRCRAFT).forEach { rule ->
             assertEquals(1, RulesetDefaults.OSADA.getValue(rule), rule.key)
         }
+    }
+
+    private companion object {
+        val ALL_FOUR =
+            listOf(
+                RuleKey.WEATHER_GROUNDS_AIRCRAFT,
+                RuleKey.WEATHER_HALVES_AIR_GROUND,
+                RuleKey.WEATHER_DEFENSE_BONUS,
+                RuleKey.WEATHER_HALVES_SPOTTING,
+            )
     }
 }

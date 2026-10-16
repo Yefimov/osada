@@ -57,10 +57,11 @@ internal class MapRenderer(
     ) {
         val q = rc.map ?: return
         val gameMap = q.map ?: return
-        SupplyAreaLegend.sync(q)
         // A supply field that changed under a partial repaint (a capture, a sighting) can reshade
         // hexes far from the square asked for, so that repaint becomes a whole-map one.
         frameSupplyArea = SupplyAreaOverlay.current(q, GameHolder.instance?.spotSide ?: 0)
+        // After the field, so the legend explains the hex from this frame's inputs.
+        SupplyAreaLegend.sync(q)
         val supplyRevision = frameSupplyArea?.revision ?: 0
         val radius = if (supplyRevision != paintedSupplyRevision) FULL_REDRAW_RADIUS else requestedRadius
         paintedSupplyRevision = supplyRevision

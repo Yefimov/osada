@@ -219,7 +219,8 @@ internal object RulesWindow {
         val value = addTag(row, "span")
         value.className = "osadaRulesSummary__value"
         value.textContent = RulesText.summary(rule, entry)
-        value.title = inert ?: RulesText.provenance(entry)
+        value.title = inert ?: forcedRuleNote(rule) { other -> resolved.effective(other) }
+            ?: RulesText.provenance(entry)
     }
 
     /**

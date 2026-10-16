@@ -83,6 +83,8 @@ internal class MapInputController(
         val map = resolvePlayableMap() ?: return
         val cell = cellAt(clientX, clientY) ?: return
         val hex = resolveHex(map, cell) ?: return
+        // The Supply view explains the hex last clicked; the click still routes normally.
+        SupplyAreaOverlay.inspectClick(map, cell)
         if (uiSettings.strategicZoom) {
             ui.toggleStrategicZoom()
             ui.uiSetCellOnViewPort(cell)

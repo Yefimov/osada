@@ -236,7 +236,7 @@ class OgEngineeringRulesTest : OgRulesTestHarness() {
      *  demolished bridge leaves its rails standing — Open General's behaviour. */
     @Test
     fun withTheRailRuleOffTrackCannotBeTouched() {
-        ruleset(RuleKey.BUILD_AND_REPAIR to 1)
+        ruleset(RuleKey.BUILD_AND_REPAIR to 1, RuleKey.RAIL_DEMOLITION to 0)
         val map = world(prestige = 100)
         GameHolder.instance = holderFor(map)
         val hex = map.map!![2][2]

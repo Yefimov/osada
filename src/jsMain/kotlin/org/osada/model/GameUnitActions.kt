@@ -5,6 +5,8 @@ import org.osada.UnitClass
 import org.osada.rules.AirOperations
 import org.osada.rules.GameRules
 import org.osada.rules.ReplacementExperience
+import org.osada.rules.SupplyGain
+import org.osada.rules.SupplyRules
 import org.osada.rules.UnitCapabilities
 import org.osada.rules.WeatherCombatRules
 import org.osada.rules.unitUsesFuel
@@ -153,12 +155,21 @@ private fun GameUnit.isMarineLanding(): Boolean =
     unitData().landsReadyFromTransport() &&
         Equipment.getEquipment(-carrier)?.uclass == UnitClass.NAVAL_TRANSPORT.value
 
+/**
+ * Credits [supply] and spends the formation's action.
+ *
+ * Each delta is held to the room left in its own stock ([SupplyGain.deficit]) -- the calculation
+ * already does so, this is the guard for any caller that builds a [Supply] itself. A negative
+ * delta is ignored rather than applied, so a stock authored or saved above capacity is never cut
+ * by a resupply.
+ */
 fun GameUnit.resupply(supply: Supply) {
-    ammo += supply.ammo
-    fuel += supply.fuel
+    ammo += supply.ammo.coerceIn(0, SupplyGain.deficit(SupplyRules.maxAmmo(this), ammo))
+    fuel += supply.fuel.coerceIn(0, SupplyGain.deficit(SupplyRules.maxFuel(this), fuel))
     transport?.let {
-        it.ammo += supply.transportAmmo
-        it.fuel += supply.transportFuel
+        val data = it.unitData()
+        it.ammo += supply.transportAmmo.coerceIn(0, SupplyGain.deficit(data.ammo, it.ammo))
+        it.fuel += supply.transportFuel.coerceIn(0, SupplyGain.deficit(data.fuel, it.fuel))
     }
     hasMoved = true
     hasFired = true

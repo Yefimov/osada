@@ -1,6 +1,7 @@
 package org.osada.rules
 
 import org.osada.TerrainType
+import org.osada.model.Cell
 import org.osada.model.GameMap
 import org.osada.model.GameUnit
 import org.osada.model.isWorking
@@ -20,8 +21,13 @@ internal object SupplyFacilities {
     fun inOrBesideCityOrPort(
         map: GameMap,
         unit: GameUnit,
+    ): Boolean = unit.getPos()?.let { inOrBesideCityOrPort(map, it) } ?: false
+
+    /** Whether [pos] is, or is beside, a working city or port. */
+    fun inOrBesideCityOrPort(
+        map: GameMap,
+        pos: Cell,
     ): Boolean {
-        val pos = unit.getPos() ?: return false
         // OG's "ports do not supply hexes", authored by 84 scenarios and read by nothing until
         // 2026-08-28. Null -- an unreadable source -- stays
         // permitted, as every authored switch does.

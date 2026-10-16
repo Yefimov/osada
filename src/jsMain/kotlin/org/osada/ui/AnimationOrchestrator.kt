@@ -478,7 +478,22 @@ private fun reportMinefield(
             key,
             mapOf("unit" to unit.unitData(true).name, "losses" to result.minefieldLosses),
         )
-    ui.showAlert(pos.row, pos.col, I18n.t("combat.minefield.alert"), true)
+    // Says what happened on the hex itself, as the pontoon crossings do, rather than a bare
+    // "Minefield!": the strength lost and the stopped move are the parts that read as a bug if
+    // nothing names them.
+    val alert =
+        when {
+            result.minefieldLosses > 0 ->
+                I18n.t(
+                    "combat.minefield.alert.hidden",
+                    mapOf(
+                        "losses" to result.minefieldLosses,
+                    ),
+                )
+            result.minefieldWasHidden -> I18n.t("combat.minefield.alert.hidden_nodamage")
+            else -> I18n.t("combat.minefield.alert.known")
+        }
+    ui.showAlert(pos.row, pos.col, alert, true)
     HudLog.addAt(pos.row, pos.col, HudLog.Segment(text, ownLoss = result.minefieldLosses > 0))
     ui.showUnitInfo(unit)
 }

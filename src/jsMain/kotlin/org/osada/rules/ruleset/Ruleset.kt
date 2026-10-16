@@ -271,11 +271,12 @@ enum class RuleKey(
      * OG's `Drop mines` attribute and cleared by engineers (OG 9.9).
      * 0 = `off`, 1 = `og`.
      *
-     * **Default off, and deliberately so.** Undetected mines damage a unit mid-move with no visible
-     * cause, which is precisely the failure `docs/design/action-affordances-and-objectives.md` §1.1
-     * forbids (*"Movement damage with no visible cause reads as a bug"*). Detected fields are drawn and warn
-     * before a route commits; only undetected ones ambush. A player who has not asked for the
-     * mechanic never meets either.
+     * **On in OSADA Default since 2026-10-16 (owner)**, reversing the earlier decision to keep it
+     * off. That decision's reason still stands as a caution: undetected mines damage a unit mid-move
+     * with no visible cause, the failure `docs/design/action-affordances-and-objectives.md` §1.1
+     * warns about (*"Movement damage with no visible cause reads as a bug"*). Detected fields are
+     * drawn and warn before a route commits; only undetected ones ambush. Author's Vision keeps
+     * this optional Open General rule (OG 9.9) off (`RulesetResolver.OPEN_GENERAL_VALUES`).
      */
     MINEFIELDS("minefields", null, 0, 1),
 
@@ -579,7 +580,8 @@ enum class RuleKey(
      * 2026-10-09; design `docs/design/regional-supply.md`). **Schema 23.** Ground resupply is
      * capped by how hard the route back to the nearest friendly city, port or station is: roads
      * carry it, swamps and mountains choke it, known enemies make the hexes around them dear and
-     * a ring of them closes the way. Off by default: it re-tunes every campaign's supply.
+     * a ring of them closes the way. On in OSADA Default since 2026-10-16 (owner); Author's Vision
+     * keeps it off, as Open General has no such rule.
      */
     REGIONAL_SUPPLY("regional_supply", null, 0, 1),
 
@@ -705,6 +707,33 @@ enum class RuleKey(
  */
 internal val RULE_REQUIRES: Map<RuleKey, RuleKey> = mapOf(RuleKey.CRATERS to RuleKey.BARRAGE)
 
+/** A rule held at [value] while [trigger] is at [whenValue] ([RULE_FORCED]). */
+internal data class ForcedRule(
+    val trigger: RuleKey,
+    val whenValue: Int,
+    val value: Int,
+)
+
+/**
+ * Rules that another rule's value pins, whatever the profile asks.
+ *
+ * Only [RuleKey.WEATHER_HALVES_AIR_GROUND] so far (owner, 2026-10-16): letting aircraft attack in
+ * bad weather (`weather_grounds_aircraft` off) is only ever offered on the understanding that their
+ * fire through the weather is halved, so the halving cannot be switched off beside it.
+ *
+ * Unlike [RULE_REQUIRES] this IS applied to the effective value, by [RulesetResolver.resolve], so the
+ * engine runs it and the hash records it; [ResolvedRule.requested] keeps what the profile asked.
+ * The editor shows the pinned value and disables the control; the draft value is left alone.
+ */
+internal val RULE_FORCED: Map<RuleKey, ForcedRule> =
+    mapOf(RuleKey.WEATHER_HALVES_AIR_GROUND to ForcedRule(RuleKey.WEATHER_GROUNDS_AIRCRAFT, 0, 1))
+
+/** The value [rule] is pinned to as the other rules stand ([effective]), or null when it is free. */
+internal fun forcedValue(
+    rule: RuleKey,
+    effective: (RuleKey) -> Int,
+): Int? = RULE_FORCED[rule]?.takeIf { effective(it.trigger) == it.whenValue }?.value
+
 /**
  * Where an effective value came from. Lets the window explain a rule truthfully without teaching
  * the UI to read `equip.cfg` itself (§3).
@@ -735,6 +764,14 @@ enum class RuleProvenance {
      *  has no such rule, so following the content means not having it
      *  (`RulesetResolver.OSADA_ONLY`). */
     NOT_OPEN_GENERAL,
+
+    /** Author's Vision keeps Open General's own setting for a rule OSADA Default changed
+     *  (`RulesetResolver.OPEN_GENERAL_VALUES`). */
+    OPEN_GENERAL_RULE,
+
+    /** Author's Vision keeps the value it ran before OSADA Default changed this rule
+     *  (`RulesetResolver.EARLIER_BASELINE`), pending a decision for that profile. */
+    EARLIER_BASELINE,
 }
 
 enum class RuleAvailability {
@@ -795,10 +832,11 @@ enum class RulesetSource {
     CUSTOM,
 
     /**
-     * A built-in, EXPERIMENTAL overlay on the selected content: aircraft may start attacks in
-     * overcast, rain and snow, under the weather penalties that already exist (2026-09-27,
-     * `tools/og-import/OG_REGISTER.md` §2.3). A balance trial, not a claim about
-     * Open General -- whose manual forbids bad-weather air attacks -- and never the default.
+     * A built-in overlay on the selected content: aircraft may start attacks in overcast, rain and
+     * snow, with their fire through the weather halved ([RULE_FORCED]) and the other weather
+     * penalties as they are (2026-09-27, `tools/og-import/OG_REGISTER.md` §2.3; no longer labelled
+     * a trial since 2026-10-16, owner). Not a claim about Open General -- whose manual forbids
+     * bad-weather air attacks -- and never the default.
      */
     AVIATION_TRIAL,
 }
@@ -850,7 +888,10 @@ object RulesetDefaults {
             RuleKey.SUPPLY_MODEL to 1,
             // Every weather rule ships on: these are Open General's own rules,
             // and each is already a no-op in Fair weather.
-            RuleKey.WEATHER_GROUNDS_AIRCRAFT to 1,
+            // Off since 2026-10-16 (owner): aircraft fly in bad weather, their fire through it halved
+            // (`RULE_FORCED`). Author's Vision keeps Open General's grounding
+            // (`RulesetResolver.OPEN_GENERAL_VALUES`).
+            RuleKey.WEATHER_GROUNDS_AIRCRAFT to 0,
             RuleKey.WEATHER_HALVES_AIR_GROUND to 1,
             RuleKey.WEATHER_DEFENSE_BONUS to 1,
             RuleKey.WEATHER_HALVES_SPOTTING to 1,
@@ -862,13 +903,16 @@ object RulesetDefaults {
             // preserved experience completely before schema 3.
             RuleKey.REPLACEMENT_EXPERIENCE to 1,
             // The five schema-4 keys all default to what OSADA already did, so the shipped game is
-            // unchanged until a profile asks otherwise. `minefields` additionally must stay off in
-            // OSADA Default as a product decision, not merely a conservative one -- see its doc.
+            // unchanged until a profile asks otherwise -- except `minefields`, on since 2026-10-16
+            // (owner, reversing the earlier keep-it-off decision; see its doc).
             RuleKey.HEAVY_MOVE_FIRE to 0,
-            RuleKey.SNOW_FUEL to 0,
+            // On since 2026-10-16 (owner), with dry_unit_penalties below: under regional supply a
+            // formation can run dry, and both make that cost something. Author's Vision keeps the
+            // earlier baseline (`RulesetResolver.EARLIER_BASELINE`).
+            RuleKey.SNOW_FUEL to 1,
             RuleKey.SUPPORT_FIRE_FALLOFF to 0,
-            RuleKey.DRY_UNIT_PENALTIES to 0,
-            RuleKey.MINEFIELDS to 0,
+            RuleKey.DRY_UNIT_PENALTIES to 1,
+            RuleKey.MINEFIELDS to 1,
             // The five schema-5 keys, on the same terms: each is what OSADA already did --
             // except `initiative_model`, which is the one entry in this table that is NOT a
             // description of the old behaviour. It is on by owner decision (2026-09-02): OG's
@@ -878,13 +922,17 @@ object RulesetDefaults {
             RuleKey.AIR_FUEL to 0,
             RuleKey.INITIATIVE_MODEL to 1,
             RuleKey.SPOTTING_MEMORY to 0,
-            RuleKey.INSTALLATION_SPOTTING to 0,
+            // On since 2026-10-16 (owner): owned cities are supply nodes, and now watch their own
+            // hex and neighbours. Author's Vision keeps the earlier baseline.
+            RuleKey.INSTALLATION_SPOTTING to 1,
             RuleKey.GROUND_AUTO_SUPPLY to 0,
             // The three schema-6 keys, on the same terms again: OSADA runs none of these three
             // optional rules today, so off is a description of the shipped game, not a choice.
             RuleKey.COUNTERBATTERY to 0,
             RuleKey.EXTENDED_LOS to 0,
-            RuleKey.BUILD_AND_REPAIR to 0,
+            // On since 2026-10-16 (owner), with rail_demolition: a cut line is relayed by Repair,
+            // which is this rule's. Author's Vision still defers to each scenario's own switch.
+            RuleKey.BUILD_AND_REPAIR to 1,
             // Schema 7; on since schema 24 (owner, 2026-10-14) so OSADA Default's craters have
             // something to dig them. The scenario's own switch still applies on top.
             RuleKey.BARRAGE to 1,
@@ -903,11 +951,15 @@ object RulesetDefaults {
             // OSADA's own rule (schema 8), on since schema 24 (owner, 2026-10-14). Author's Vision
             // does not inherit it: `RulesetResolver.OSADA_ONLY`.
             RuleKey.CRATERS to 1,
-            // Schema 23, OSADA's third own rule: off until a player asks for it.
-            RuleKey.REGIONAL_SUPPLY to 0,
-            // The second one (schema 17), on the same terms: OSADA could not cut track at all
-            // before it, so off is a description of the shipped game rather than a choice.
-            RuleKey.RAIL_DEMOLITION to 0,
+            // Schema 23, OSADA's third own rule. On since 2026-10-16 (owner): supply radiates from
+            // the side's own cities, ports and stations and fades with the route, so a push needs
+            // depots behind it. Author's Vision does not inherit it (`RulesetResolver.OSADA_ONLY`),
+            // and a save keeps the value it resolved.
+            RuleKey.REGIONAL_SUPPLY to 1,
+            // The second one (schema 17). On since 2026-10-16 (owner): stations feed regional supply,
+            // so a railway is worth cutting. OSADA's own rule: Author's Vision leaves it off
+            // (`RulesetResolver.OSADA_ONLY`).
+            RuleKey.RAIL_DEMOLITION to 1,
             // Schema 18. Off is a description of the game since 2026-08-01, when the free refit
             // between battles became the paid tray pass (`model/ReserveRefit`).
             RuleKey.CAMPAIGN_AUTO_REFIT to 0,

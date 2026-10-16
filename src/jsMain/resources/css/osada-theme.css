@@ -4905,8 +4905,8 @@ hr {
 .osada-sb-toggles {
     flex: 0 0 auto;
     display: flex;
-    /* Five toggles do not fit one 280px row in Russian (and "Огонь" was already clipped at four),
-     * so the row wraps; the spacer keeps the collapse arrow at the right end of the last line. */
+    /* The toggles may not fit one 280px row in Russian, so the row wraps; the spacer keeps the
+     * collapse arrow at the right end of the last line. */
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
@@ -4955,25 +4955,12 @@ hr {
     color: #f6d6cf;
 }
 
-/* Range of fire: the overlay's own brass, filled like the other map-painting toggles. */
-#firerange.osada-sb-toggle[selected] {
-    background: rgba(224, 184, 87, .22);
-    border-color: rgba(224, 184, 87, .85);
-    color: #f4e3c6;
-}
-
-/* Supply area (`ui/SupplyAreaOverlay`): shown only while the `regional_supply` rule is on. The
- * `hidden` attribute needs help here -- the coarse-pointer rule in mobile.css gives every toggle a
- * `display` that would otherwise beat the UA's `[hidden] { display: none }`. Filled in the
- * overlay's teal when on, like the other map-painting toggles. */
-#supplyarea.osada-sb-toggle[hidden] {
-    display: none !important;
-}
-
+/* Supply (`ui/SupplyAreaOverlay`): filled in the overlay's green when on, like the other
+ * map-painting toggles. */
 #supplyarea.osada-sb-toggle[selected] {
-    background: rgba(84, 168, 176, .22);
-    border-color: rgba(84, 168, 176, .85);
-    color: #d6f0f2;
+    background: rgba(88, 170, 82, .22);
+    border-color: rgba(88, 170, 82, .85);
+    color: #d8f0d2;
 }
 
 .osada-sb-toggles-spacer {
@@ -9466,6 +9453,12 @@ body.osada-input-coarse .osada-obj__threat {
     cursor: not-allowed;
 }
 
+/* A rule another rule pins (`RULE_FORCED`): it runs, at the value shown, so the row stays at full
+ * strength; only the control is locked. */
+.osadaRulesRow--forced input {
+    cursor: not-allowed;
+}
+
 .osadaRulesActions {
     display: flex;
     flex-wrap: wrap;
@@ -10265,23 +10258,22 @@ body.osada-layout-phone .osada-coop-hud { top: auto; bottom: 64px; right: 6px; w
 }
 
 /* ============================================================================
- * Supply-area legend (`ui/SupplyAreaLegend`, `docs/design/regional-supply.md` §5)
+ * Supply legend (`ui/SupplyAreaLegend`, `docs/design/regional-supply.md` §5)
  * ============================================================================ */
 
 /* The map's top-left corner, under the top bar. Informational only: it never takes a click or a
- * tap from the hexes beneath it. The swatches repeat `SupplyAreaRenderer`'s washes over the
- * clear-terrain tone they usually sit on; change both together. */
+ * tap from the hexes beneath it. */
 .osada-supply-legend {
     position: fixed;
     /* HUD tier: windows, dialogs and the phone drawer all cover it. */
     z-index: var(--z-hud);
     top: calc(var(--osada-topbar-h) + 8px);
     left: 8px;
-    max-width: 250px;
+    max-width: 270px;
     padding: 6px 9px;
-    background: rgba(16, 18, 21, .86);
+    background: rgba(16, 18, 21, .88);
     border: 1px solid var(--osada-metal-600);
-    border-left: 3px solid rgba(84, 168, 176, .85);
+    border-left: 3px solid rgba(88, 170, 82, .85);
     border-radius: 3px;
     color: var(--osada-text);
     font-family: var(--osada-font-ui);
@@ -10301,53 +10293,33 @@ body.osada-layout-phone .osada-coop-hud { top: auto; bottom: 64px; right: 6px; w
     color: var(--osada-text-dim);
 }
 
-.osada-supply-legend__keys {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 10px;
-    margin: 3px 0;
-}
-
-.osada-supply-legend__key {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    white-space: nowrap;
-}
-
-.osada-supply-swatch {
-    display: inline-block;
-    width: 12px;
-    height: 10px;
-    border: 1px solid rgba(255, 255, 255, .25);
-    background-color: #6f7a55;
-}
-
-.osada-supply-swatch--full {
-    background-image: linear-gradient(rgba(84, 168, 176, .55), rgba(84, 168, 176, .55));
-}
-
-.osada-supply-swatch--reduced {
-    background-image: linear-gradient(rgba(226, 182, 64, .7), rgba(226, 182, 64, .7));
-}
-
-.osada-supply-swatch--low {
-    background-image: linear-gradient(rgba(222, 112, 40, .75), rgba(222, 112, 40, .75));
-}
-
-.osada-supply-swatch--cut {
-    background-image: linear-gradient(rgba(70, 30, 96, .8), rgba(70, 30, 96, .8));
-}
-
-.osada-supply-legend__note {
+.osada-supply-legend__mode {
     color: var(--osada-text-dim);
 }
 
-.osada-supply-legend__unit {
-    margin-top: 3px;
-    color: var(--osada-brass);
+.osada-supply-legend__detail {
+    margin-top: 5px;
+    padding-top: 4px;
+    border-top: 1px solid var(--osada-metal-600);
 }
 
-.osada-supply-legend__unit:empty {
+.osada-supply-legend__detail:empty {
     display: none;
+}
+
+.osada-supply-legend__line--head {
+    color: var(--osada-brass);
+    font-weight: bold;
+}
+
+.osada-supply-legend__line--dim {
+    color: var(--osada-text-dim);
+}
+
+.osada-supply-legend__line--good {
+    color: #9fd59a;
+}
+
+.osada-supply-legend__line--bad {
+    color: #e6a08f;
 }

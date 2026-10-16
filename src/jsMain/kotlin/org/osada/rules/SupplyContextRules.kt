@@ -128,13 +128,25 @@ object SupplyContextRules {
         regional: Boolean,
     ): SupplyContext {
         val pos = unit.getPos() ?: return SupplyContext(0, SupplySource.NONE)
-        val hex = unit.getHex()
-        val adjacentEnemies = countAdjacentEnemies(map, unit, pos)
+        // Resupply only: replacements keep their local terms (`RegionalSupply`'s scope).
+        val access = if (regional) RegionalSupply.access(map, unit) else null
+        return groundContext(unit.getHex(), countAdjacentEnemies(map, unit, pos), access)
+    }
+
+    /**
+     * The ground supply terms for a formation on [hex] with [adjacentEnemies] enemies alongside and,
+     * under regional supply, the route [access]. Shared by a real formation's resupply explanation
+     * and by the Supply map view (`rules/HexSupply`), which asks the same question of a hex with
+     * no formation on it, counting only the enemies its side can see.
+     */
+    internal fun groundContext(
+        hex: Hex?,
+        adjacentEnemies: Int,
+        access: RegionalSupply.Access?,
+    ): SupplyContext {
         val breakdown = terrainBreakdown(hex)
         val divisor = adjacentEnemyDivisor(adjacentEnemies)
         val local = (breakdown.totalPercent / divisor).roundToInt()
-        // Resupply only: replacements keep their local terms (`RegionalSupply`'s scope).
-        val access = if (regional) RegionalSupply.access(map, unit) else null
         return SupplyContext(
             efficiencyPercent = access?.let { minOf(local, it.percent) } ?: local,
             regionalPercent = access?.percent,

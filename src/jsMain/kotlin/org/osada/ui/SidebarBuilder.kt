@@ -8,7 +8,7 @@ import org.osada.storage.localStorage
 import org.osada.uiSettings
 
 /**
- * Builds the right operational sidebar (Task 2): the Grid/Air/Artillery view toggles, the minimap
+ * Builds the right operational sidebar (Task 2): the Grid/Air/Artillery/Supply view toggles, the minimap
  * placeholder (Task 4 fills in the canvas), and the whole-sidebar collapse rail. Objectives
  * and Log panel CONTENT are filled by [StatusBarController.updateStatusBar] / [HudLog] respectively —
  * this object only wires the static chrome once at startup.
@@ -32,12 +32,6 @@ internal object SidebarBuilder {
         val arty = byId("arty")
         arty?.let { toggleButton(it, uiSettings.artilleryRange) }
         arty?.onclick = { _: org.w3c.dom.events.MouseEvent -> GameHolder.instance?.ui?.mainMenuButton("arty") }
-
-        val fireRange = byId("firerange")
-        fireRange?.let { toggleButton(it, uiSettings.fireRange) }
-        fireRange?.onclick = { _: org.w3c.dom.events.MouseEvent ->
-            GameHolder.instance?.ui?.mainMenuButton("firerange")
-        }
 
         byId("supplyarea")?.onclick = { _: org.w3c.dom.events.MouseEvent ->
             GameHolder.instance?.ui?.mainMenuButton("supplyarea")
@@ -69,11 +63,7 @@ internal object SidebarBuilder {
             textContent = I18n.t("hud.sidebar.artillery.label")
             title = I18n.t("hud.sidebar.artillery.help")
         }
-        byId("firerange")?.apply {
-            textContent = I18n.t("hud.sidebar.fire_range.label")
-            title = I18n.t("hud.sidebar.fire_range.help")
-        }
-        // Also shows or hides the button by the rule and fills the legend, if there is one yet.
+        // The Supply button's label and state, and the legend if there is one yet.
         SupplyAreaLegend.refreshLocalization()
         byId("osadaSideToggle")?.title = I18n.t("hud.sidebar.collapse.help")
         byId("osadaDrawerClose")?.apply {
