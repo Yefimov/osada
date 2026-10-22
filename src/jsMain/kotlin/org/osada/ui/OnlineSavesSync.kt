@@ -44,7 +44,7 @@ internal object OnlineSavesSync {
     /** The short form for the Save/Load row. */
     fun shortStatus(): String = I18n.t("account.sync.short.${CloudSync.status.name.lowercase()}")
 
-    private fun statusText(): String {
+    internal fun statusText(): String {
         val status = CloudSync.status
         return when {
             status == SyncStatus.SYNCED && CloudSync.lastSyncedAt > 0 ->

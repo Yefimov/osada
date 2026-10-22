@@ -92,6 +92,7 @@ internal object StartMenuMainButtons {
 
     private fun buildLanguageSwitch() {
         LanguageSelector.buildMainMenuControl()
+        OnlineSavesMenuCard.build()
     }
 
     /**

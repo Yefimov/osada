@@ -1572,6 +1572,16 @@ body.osada-layout-phone.osada-orientation-portrait .osada-language-switch {
     right: 16px;
 }
 
+/* No room beside the logo in portrait: the card joins the scrolling column between the menu
+ * plates and the quote (its DOM position), at the plates' width. */
+body.osada-layout-phone.osada-orientation-portrait .osada-online-card {
+    position: relative;
+    inset: auto;
+    width: auto;
+    max-width: calc(100% - 32px);
+    margin: 0 auto 16px;
+}
+
 body.osada-layout-phone.osada-orientation-portrait #smCredits {
     display: none;
 }

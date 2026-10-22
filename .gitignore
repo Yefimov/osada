@@ -113,3 +113,20 @@ scripts/verify/*
 # Prepared music tracks are large and stay local (Opus + MP3 fallback per track)
 /src/jsMain/resources/resources/sounds/music/osada-*.ogg
 /src/jsMain/resources/resources/sounds/music/osada-*.mp3
+
+### Secrets and credentials (repository is public) ###
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+client_secret*.json
+*credentials*.json
+*service-account*.json
+*.sqlite
+*.sqlite3
+*.db
