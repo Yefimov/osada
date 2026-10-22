@@ -184,6 +184,15 @@ internal object BottomZoneBuilder {
             I18n.t("unit_info.bar.fuel.help"),
             "ico_stat_fuel.png",
         )
+        // A depot's logistics reserve (`rules/LogisticsReserves`), shown only for a depot under the
+        // policy's finite reserves; styled like fuel, so the compact layout folds it with fuel.
+        bar(
+            "uReserveBarFill",
+            I18n.t("unit_info.bar.reserve.label"),
+            "fuel osada-bar--reserve",
+            I18n.t("unit_info.bar.reserve.help"),
+            "ico_stat_ammo.png",
+        ).style.display = "none"
 
         // Right-hand column of the card. "All stats" sits ON TOP of the action strip rather than
         // beside it: as a sibling of #uc-actions it was competing with up to seven action chips

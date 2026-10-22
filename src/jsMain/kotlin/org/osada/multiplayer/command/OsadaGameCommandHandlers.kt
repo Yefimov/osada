@@ -46,6 +46,7 @@ import org.osada.rules.CombatPositioning
 import org.osada.rules.Engineering
 import org.osada.rules.EngineeringWork
 import org.osada.rules.GreenReplacements
+import org.osada.rules.HangarStowage
 import org.osada.rules.LeaderDismissal
 import org.osada.rules.Minefields
 import org.osada.rules.SupplyRules
@@ -84,6 +85,7 @@ class OsadaGameCommandValidator(
         if (unit != null && unit.owner != command.actorPlayerId) {
             return rejected(MultiplayerErrorCode.NOT_YOUR_CONTROL_SCOPE)
         }
+        if (unit != null && namesUnitInside(unit, command)) return rejected(MultiplayerErrorCode.UNIT_ALREADY_ACTED)
         if (unit != null && session != null && !session.controlsUnit(unit.owner, unit.id)) {
             return rejected(MultiplayerErrorCode.NOT_YOUR_CONTROL_SCOPE)
         }
@@ -146,9 +148,20 @@ class OsadaGameCommandValidator(
                 // pipeline, which also decides whether the room has one at all.
                 is CoopOrder -> true
                 is UnitOrder -> unitOrderLegal(command, unit)
+                is HangarOrder -> HangarCommandRules.legal(map, command, unit)
             }
         return if (legal) CommandValidation.Accepted else rejected(MultiplayerErrorCode.UNIT_ALREADY_ACTED)
     }
+
+    /**
+     * A formation inside a carrier, airbase or bunker is off the map: only a hangar order (or the
+     * co-op claim board, which changes no unit) may name it. A move or an attack would otherwise
+     * reach a unit with no hex.
+     */
+    private fun namesUnitInside(
+        unit: GameUnit,
+        command: GameCommand,
+    ): Boolean = unit.containedIn != null && command !is HangarOrder && command !is SetUnitAssignment
 
     /**
      * The unit orders added for rooms on 2026-09-27. The model functions re-check their own
@@ -258,6 +271,7 @@ class OsadaGameCommandApplier(
             is ContinueCampaign -> game.continueCampaign(command.outcome, EndGameType.MOVE_CAPTURE)
             // Applied by `CoopCommandPipeline`; they change commanders, never the map.
             is CoopOrder -> Unit
+            is HangarOrder -> HangarCommandRules.apply(map, command, requireUnit(map, command.subjectUnitId()))
             is EmbarkUnit -> map.embarkUnit(requireUnit(map, command.unitId))
             is DisembarkUnit -> map.disembarkUnit(requireUnit(map, command.unitId))
             is EntrainUnit -> map.entrainUnit(requireUnit(map, command.unitId))
@@ -447,6 +461,7 @@ internal fun GameCommand.unitIdOrNull(): Int? =
         is PurchaseAttachment -> unitId
         is GreenReinforceUnit -> unitId
         is DismissLeader -> unitId
+        is HangarOrder -> subjectUnitId()
         is PurchaseUnit, is EndTurnReady, is EndPlayerTurn, is ChooseCampaignDialogueOption, is ContinueCampaign -> null
         is CoopOrder -> null
     }
@@ -454,9 +469,11 @@ internal fun GameCommand.unitIdOrNull(): Int? =
 /**
  * The unit a command names: on the map, or a formation in a player's reserve tray. Deploying,
  * upgrading or selling a reserve formation names a unit that is not on the map, and a lookup that
- * only searched the map refused every one of those commands as "Unknown unit".
+ * only searched the map refused every one of those commands as "Unknown unit". A formation inside a
+ * container is found too: the co-op pipeline forgets any assignment whose unit it cannot find, so an
+ * aircraft that landed would otherwise lose its commander.
  */
 internal fun GameMap.findCommandUnit(unitId: Int): GameUnit? =
     getUnitById(unitId) ?: getPlayers().firstNotNullOfOrNull { player ->
         player.getCoreUnitList().firstOrNull { it.id == unitId }
-    }
+    } ?: HangarStowage.allPassengers(this).firstOrNull { it.id == unitId }

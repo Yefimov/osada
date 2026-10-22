@@ -207,6 +207,42 @@ data class DismissLeader(
 ) : UnitOrder
 
 /**
+ * The hangar orders (`rules/CarrierHangars`, added for rooms 2026-10-21). The hangar window is
+ * local UI; only these four orders travel. Each names units by id, because a passenger is not on
+ * the map: the host finds it inside its container ([findCommandUnit] with passengers), and a
+ * launched passenger keeps its id, so co-op assignments keyed by unit id survive the trip.
+ */
+sealed interface HangarOrder : GameCommand
+
+/** Landing an aircraft, or taking cover with a land formation, in [containerId] (`GameMap.landInHangar`). */
+data class LandInHangar(
+    val unitId: Int,
+    val containerId: Int,
+    override val actorPlayerId: Int,
+) : HangarOrder
+
+/** Putting [passengerId] out of [containerId] onto [hex], one of `CarrierHangars.launchCells`. */
+data class LaunchFromHangar(
+    val containerId: Int,
+    val passengerId: Int,
+    val hex: HexCoordinate,
+    override val actorPlayerId: Int,
+) : HangarOrder
+
+/** Placing reserve aircraft [reserveUnitId] straight into [containerId] at deployment. */
+data class StowInHangar(
+    val reserveUnitId: Int,
+    val containerId: Int,
+    override val actorPlayerId: Int,
+) : HangarOrder
+
+/** Taking a stowed formation back to the reserve tray, during the opening deployment only. */
+data class ReturnFromHangarToReserve(
+    val unitId: Int,
+    override val actorPlayerId: Int,
+) : HangarOrder
+
+/**
  * The orders only a cooperative-commanders room understands (`docs/multiplayer/cooperative-commanders.md`
  * §6). They are about COMMANDERS, not about a unit's move, so they name no unit the way a [UnitOrder]
  * does -- a commander asking for a teammate's unit is exactly the case the unit-ownership gate must
@@ -315,7 +351,8 @@ fun GameCommand.toPayloadJson(): String {
             payload["defenderUnitId"] = defenderUnitId
         }
 
-        is ResupplyUnit -> payload["unitId"] = unitId
+        is ResupplyUnit, is UnmountUnit, is LayMines, is ClearMines, is UndeployUnit, is DisbandUnit ->
+            payload["unitId"] = unitIdOrNull()
         is ReinforceUnit -> {
             payload["unitId"] = unitId
             payload["strengthPoints"] = strengthPoints
@@ -326,14 +363,10 @@ fun GameCommand.toPayloadJson(): String {
             payload["transportEquipmentId"] = transportEquipmentId
         }
 
-        is UnmountUnit -> payload["unitId"] = unitId
-        is LayMines -> payload["unitId"] = unitId
         is BarrageHex -> writeBarrage(payload)
-        is ClearMines -> payload["unitId"] = unitId
         is BeginEngineering -> putEngineering(payload, unitId, work)
         is DeployUnit -> putDestination(payload, unitId, destination)
 
-        is UndeployUnit -> payload["unitId"] = unitId
         is PurchaseUnit -> {
             payload["equipmentId"] = equipmentId
             payload["transportEquipmentId"] = transportEquipmentId
@@ -345,7 +378,6 @@ fun GameCommand.toPayloadJson(): String {
             payload["transportEquipmentId"] = transportEquipmentId
         }
 
-        is DisbandUnit -> payload["unitId"] = unitId
         is ReorderReserve -> {
             payload["unitId"] = unitId
             payload["destinationIndex"] = destinationIndex
@@ -365,6 +397,7 @@ fun GameCommand.toPayloadJson(): String {
 
         is ContinueCampaign -> payload["outcome"] = outcome
         is UnitOrder -> writeUnitOrder(payload)
+        is HangarOrder -> writeHangarOrder(payload)
         is CoopOrder -> writeCoopOrder(payload)
     }
     return JSON.stringify(payload)
@@ -393,6 +426,26 @@ private fun UnitOrder.writeUnitOrder(payload: dynamic) {
         is PurchaseAttachment -> putAttachment(payload, unitId, slots)
         is GreenReinforceUnit -> payload["unitId"] = unitId
         is DismissLeader -> payload["unitId"] = unitId
+    }
+}
+
+/** The hangar orders' fields, apart from `toPayloadJson` for its length budget. */
+private fun HangarOrder.writeHangarOrder(payload: dynamic) {
+    when (this) {
+        is LandInHangar -> {
+            payload["unitId"] = unitId
+            payload["containerId"] = containerId
+        }
+        is LaunchFromHangar -> {
+            payload["containerId"] = containerId
+            payload["passengerId"] = passengerId
+            payload["hex"] = hex.toJson()
+        }
+        is StowInHangar -> {
+            payload["reserveUnitId"] = reserveUnitId
+            payload["containerId"] = containerId
+        }
+        is ReturnFromHangarToReserve -> payload["unitId"] = unitId
     }
 }
 

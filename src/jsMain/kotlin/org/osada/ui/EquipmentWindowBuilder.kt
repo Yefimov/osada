@@ -256,6 +256,7 @@ internal object EquipmentWindowBuilder {
             "10" to "Fighters",
             "11" to "Bombers",
             "15" to "Naval",
+            "7" to "Logistics",
         )
 
     /** Switches the window between purchase / upgrade / reserve. State lives as a CSS class on

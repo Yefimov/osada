@@ -7,6 +7,7 @@ import org.osada.model.isInitialDeploymentWindow
 import org.osada.model.launchFromHangar
 import org.osada.model.openHangarLaunchTargeting
 import org.osada.multiplayer.client.OsadaMultiplayer
+import org.osada.multiplayer.command.ReturnFromHangarToReserve
 import org.osada.rules.CarrierHangars
 import org.osada.rules.HangarStowage
 import org.osada.rules.UnitPredicates
@@ -126,6 +127,11 @@ internal object HangarDialog {
         note.textContent = I18n.t(hangarKey(current.container, blocked ?: "launch.hint"))
         if (passenger != null && canReturnToReserve(current, passenger)) {
             addButton(footer, I18n.t("hangar.reserve"), primary = false) {
+                if (OsadaMultiplayer.active) {
+                    OsadaMultiplayer.submitOrder(ReturnFromHangarToReserve(passenger.id, passenger.owner))
+                    close()
+                    return@addButton
+                }
                 HangarStowage.returnToReserve(passenger)
                 current.selected = null
                 current.ui.updateEquipmentWindow(passenger.unitData(true).uclass)
@@ -202,6 +208,7 @@ internal object HangarDialog {
         close()
         when {
             pos == null -> Unit
+            straightUp && OsadaMultiplayer.active -> submitLaunch(container, passenger, pos)
             straightUp && map.launchFromHangar(container, passenger, home) -> {
                 current.ui.render.cacheImages {
                     current.ui.showUnitInfo(passenger)

@@ -47,7 +47,6 @@ internal object RegionalSupply {
     const val FULL_ACCESS_COST = 6
     const val FADE_PERCENT_PER_COST = 8
     const val EMERGENCY_PERCENT = 20
-    const val ENEMY_AURA_COST = 4
     const val CRAWL_COST = 5
     private const val PERCENT = 100
 
@@ -99,26 +98,46 @@ internal object RegionalSupply {
         map: GameMap,
         unit: GameUnit,
     ): Int? {
-        val grid = map.map
         val pos = unit.getPos()
         val side = unit.player?.side
-        if (grid == null || pos == null || side == null) return null
-        val enemies = knownEnemyCells(map, side)
+        return if (pos == null || side == null) null else routeCostFrom(map, pos.row, pos.col, side)
+    }
+
+    /**
+     * [routeCost] from the hex at ([row], [col]) for [side], with no formation needed there -- a
+     * built depot asks it of its own hex (`rules/LogisticsReserves`).
+     *
+     * [roadOnly] restricts the route to road and railway edges ([RoadNetwork.connects], so blown
+     * bridges and dead-end masks count) -- the logistics policy's "usable road connection" for a
+     * built depot's first stocking. Both endpoints must then carry the layer themselves: the depot
+     * hex has the first connected edge and the source hex the last, so standing NEXT to a road is
+     * no connection. Known enemies close and surcharge it exactly as they do any route.
+     */
+    @Suppress("LongParameterList")
+    fun routeCostFrom(
+        map: GameMap,
+        row: Int,
+        col: Int,
+        side: Int,
+        roadOnly: Boolean = false,
+    ): Int? {
+        val grid = map.map ?: return null
+        val interdiction = SupplyInterdiction.forSide(map, side)
         val best = HashMap<Int, Int>()
         val queue = MinQueue()
-        val start = key(map, pos.row, pos.col)
+        val start = cellKey(map, row, col)
         best[start] = 0
         queue.push(0, start)
         var found: Int? = null
         while (found == null && queue.isNotEmpty()) {
             val (cost, cell) = queue.pop()
             if (cost > (best[cell] ?: Int.MAX_VALUE) || cost > MAX_USEFUL_COST) continue
-            val row = cell / map.cols
-            val col = cell % map.cols
-            if (isSource(map, grid[row][col], side)) {
+            val r = cell / map.cols
+            val c = cell % map.cols
+            if (isSource(map, grid[r][c], side)) {
                 found = cost
             } else {
-                relax(map, enemies, row, col, cost, best, queue)
+                relax(map, interdiction, r, c, cost, best, queue, roadOnly)
             }
         }
         return found
@@ -140,9 +159,9 @@ internal object RegionalSupply {
         map: GameMap,
         side: Int,
     ): IntArray {
-        val grid = map.map ?: return IntArray(0)
+        if (map.map == null) return IntArray(0)
         val field = IntArray(map.rows * map.cols) { NO_ROUTE }
-        val enemies = knownEnemyCells(map, side)
+        val interdiction = SupplyInterdiction.forSide(map, side)
         val queue = MinQueue()
         sourceCells(map, side).forEach { cell ->
             field[cell] = 0
@@ -153,15 +172,16 @@ internal object RegionalSupply {
             val row = cell / map.cols
             val col = cell % map.cols
             // A hex a column cannot enter, or a known enemy holds, carries nothing onwards; a
-            // formation standing on it still has its own value.
-            val settled = cost <= field[cell] && cell !in enemies
-            val step = if (settled) stepCost(grid[row][col], enemies, map, row, col) else null
-            val total = step?.let { cost + it }
-            if (total != null && total <= MAX_USEFUL_COST) {
+            // formation standing on it still has its own value. Entry is priced per EDGE (the road
+            // may run in from one side only), so each neighbour pays its own way in.
+            val settled = cost <= field[cell] && cell !in interdiction.blocked
+            if (settled) {
                 HexGeometry.getAdjacent(row, col).forEach { from ->
                     val inside = from.row in 0 until map.rows && from.col in 0 until map.cols
-                    val fromKey = key(map, from.row, from.col)
-                    if (inside && total < field[fromKey]) {
+                    val fromKey = cellKey(map, from.row, from.col)
+                    val step = if (inside) entryCost(map, from.row, from.col, row, col, interdiction) else null
+                    val total = step?.let { cost + it }
+                    if (total != null && total <= MAX_USEFUL_COST && total < field[fromKey]) {
                         field[fromKey] = total
                         queue.push(total, fromKey)
                     }
@@ -185,19 +205,19 @@ internal object RegionalSupply {
     @Suppress("LongParameterList")
     private fun relax(
         map: GameMap,
-        enemies: Set<Int>,
+        interdiction: SupplyInterdiction.Interdiction,
         row: Int,
         col: Int,
         cost: Int,
         best: HashMap<Int, Int>,
         queue: MinQueue,
+        roadOnly: Boolean = false,
     ) {
-        val grid = map.map ?: return
         HexGeometry.getAdjacent(row, col).forEach { next ->
-            val hex = grid.getOrNull(next.row)?.getOrNull(next.col)
-            val step = hex?.let { stepCost(it, enemies, map, next.row, next.col) }
-            val nextKey = key(map, next.row, next.col)
-            if (step != null && nextKey !in enemies) {
+            val nextKey = cellKey(map, next.row, next.col)
+            val step = entryCost(map, row, col, next.row, next.col, interdiction)
+            val onRoad = !roadOnly || roadEdge(map, row, col, next.row, next.col)
+            if (step != null && onRoad && nextKey !in interdiction.blocked) {
                 val total = cost + step
                 if (total < (best[nextKey] ?: Int.MAX_VALUE)) {
                     best[nextKey] = total
@@ -207,16 +227,15 @@ internal object RegionalSupply {
         }
     }
 
-    /** What a supply column pays to enter [hex], or null when it cannot. */
+    /** What a supply column pays to enter [hex] with [enemyCost] of interdiction on it
+     *  ([enemySurcharge]), or null when it cannot. [byRoad] is whether a road or railway carries
+     *  it across the edge it enters by. */
     private fun stepCost(
         hex: Hex,
-        enemies: Set<Int>,
-        map: GameMap,
-        row: Int,
-        col: Int,
+        enemyCost: Int,
+        byRoad: Boolean,
     ): Int? {
-        val roadOrRail = hex.road != RoadType.NONE.value || hex.rail != RoadType.NONE.value
-        val column = if (roadOrRail) ROAD_COLUMN else hex.terrain
+        val column = if (byRoad) ROAD_COLUMN else hex.terrain
         val raw = movTable.getOrNull(STEP_COST_ROW)?.getOrNull(column) ?: IMPASSABLE
         val terrainCost =
             when {
@@ -224,49 +243,61 @@ internal object RegionalSupply {
                 raw >= STOP -> CRAWL_COST
                 else -> raw
             }
-        val pressure = HexGeometry.getAdjacent(row, col).count { key(map, it.row, it.col) in enemies }
-        return terrainCost + pressure * ENEMY_AURA_COST
+        return terrainCost + enemyCost
+    }
+
+    /**
+     * What a supply column pays to step from ([fromRow], [fromCol]) into the neighbouring
+     * ([toRow], [toCol]), or null when it cannot -- shared by [routeCost] and [costField], and by
+     * tests that price a path by hand. Under the logistics policy's version 2 the road price
+     * needs a road or railway running across that edge ([RoadNetwork.connects]); before it, any
+     * road or rail bit in the entered hex was enough, which older saves keep.
+     */
+    @Suppress("LongParameterList")
+    internal fun entryCost(
+        map: GameMap,
+        fromRow: Int,
+        fromCol: Int,
+        toRow: Int,
+        toCol: Int,
+        interdiction: SupplyInterdiction.Interdiction,
+    ): Int? {
+        val to = map.map?.getOrNull(toRow)?.getOrNull(toCol)
+        val from = map.map?.getOrNull(fromRow)?.getOrNull(fromCol)
+        return if (to == null || from == null) {
+            null
+        } else {
+            val byRoad =
+                if (interdiction.roadEdges) {
+                    RoadNetwork.connects(from, fromRow, fromCol, to, toRow, toCol)
+                } else {
+                    to.road != RoadType.NONE.value || to.rail != RoadType.NONE.value
+                }
+            stepCost(to, interdiction.surcharge[cellKey(map, toRow, toCol)], byRoad)
+        }
     }
 
     /** Whether [hex] feeds [side]'s supply: a working city or port it owns, or a station it owns
-     *  or holds. */
+     *  or holds -- and, under the logistics policy, one that has finished preparing after its
+     *  capture or occupation ([SupplyPreparation]; [ignorePreparation] asks without that term). */
     fun isSource(
         map: GameMap,
         hex: Hex,
         side: Int,
+        ignorePreparation: Boolean = false,
     ): Boolean {
         val owned = hex.owner != -1 && map.getPlayer(hex.owner).side == side
         val portsSupply = map.ruleContext.portsSupply
         val held = hex.unit?.player?.side == side
-        return when {
-            hex.isWorking(TerrainType.CITY.value) -> owned
-            hex.isWorking(TerrainType.PORT.value) -> owned && portsSupply
-            hex.station -> owned || (hex.owner == -1 && held)
-            else -> false
-        }
+        val feeds =
+            when {
+                hex.isWorking(TerrainType.CITY.value) -> owned
+                hex.isWorking(TerrainType.PORT.value) -> owned && portsSupply
+                hex.station -> owned || (hex.owner == -1 && held)
+                else -> false
+            }
+        return feeds && (ignorePreparation || SupplyPreparation.operational(hex, side))
     }
-
-    /** Hexes held by enemy ground formations [side] can see and that exert a zone of control. */
-    internal fun knownEnemyCells(
-        map: GameMap,
-        side: Int,
-    ): Set<Int> =
-        map.units
-            .asSequence()
-            .filter { enemy ->
-                !enemy.destroyed &&
-                    enemy.player?.side != side &&
-                    !UnitPredicates.isAir(enemy) &&
-                    UnitCapabilities.projectsZoneOfControl(enemy) &&
-                    UnitConcealment.isVisibleTo(enemy, side)
-            }.mapNotNull { enemy -> enemy.getPos()?.let { key(map, it.row, it.col) } }
-            .toSet()
-
-    private fun key(
-        map: GameMap,
-        row: Int,
-        col: Int,
-    ): Int = row * map.cols + col
 
     /** A small binary min-heap of (cost, cell) pairs. */
     private class MinQueue {
@@ -328,4 +359,24 @@ internal object RegionalSupply {
             cells[b] = d
         }
     }
+}
+
+/** `row * cols + col`: the cell key every supply field and search uses. */
+internal fun cellKey(
+    map: GameMap,
+    row: Int,
+    col: Int,
+): Int = row * map.cols + col
+
+/** Whether a road or railway runs across the edge between two neighbouring hexes. */
+private fun roadEdge(
+    map: GameMap,
+    fromRow: Int,
+    fromCol: Int,
+    toRow: Int,
+    toCol: Int,
+): Boolean {
+    val from = map.map?.getOrNull(fromRow)?.getOrNull(fromCol)
+    val to = map.map?.getOrNull(toRow)?.getOrNull(toCol)
+    return from != null && to != null && RoadNetwork.connects(from, fromRow, fromCol, to, toRow, toCol)
 }

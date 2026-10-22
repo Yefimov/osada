@@ -6,10 +6,11 @@ import org.osada.UnitClass
 import org.osada.movTable
 import org.osada.rules.DepotSupply
 import org.osada.rules.GameRules
+import org.osada.rules.LogisticsReserves
+import org.osada.rules.SupplyRules
 import org.osada.rules.UnitPredicates
 import org.osada.rules.getReinforceValue
 import org.osada.rules.getReinforcementDeployPositions
-import org.osada.rules.getResupplyValue
 import org.osada.rules.isAir
 import org.osada.rules.setSpotRange
 import org.osada.rules.setZOCRange
@@ -183,12 +184,15 @@ internal class UnitDeployOperations(
 
     fun resupplyUnit(unit: GameUnit): Supply {
         gameMap.undoState.invalidate(unit, UndoInvalidation.IRREVERSIBLE_ACTION)
-        val supply = GameRules.getResupplyValue(gameMap, unit)
+        val plan = SupplyRules.resupplyPlan(gameMap, unit)
+        val supply = plan.supply
         // `supply_ex` mode 4: the Depot spends one ammo for the whole turn's work, however many
         // formations it serves. Charged before the recipient is credited so a depot that cannot
         // pay has already been excluded by `DepotSupply.serves` (`rules/DepotSupply`).
         DepotSupply.chargeSupplier(gameMap, unit)
         unit.player?.resupplyUnit(unit, supply)
+        // The logistics policy's finite reserve: the depot pays for exactly what was delivered.
+        LogisticsReserves.draw(plan)
         gameMap.delAttackSel()
         gameMap.delMoveSel()
         return supply
@@ -199,13 +203,15 @@ internal class UnitDeployOperations(
         overStrength: Boolean,
     ): dynamic {
         val strengthValue = GameRules.getReinforceValue(gameMap, unit, overStrength)
-        val supply = GameRules.getResupplyValue(gameMap, unit)
+        val plan = SupplyRules.resupplyPlan(gameMap, unit)
+        val supply = plan.supply
         val player = unit.player
         val reinforced = player?.reinforceUnit(unit, strengthValue, overStrength) ?: 0
         // Only commit (and forfeit undo) once we know the unit was actually reinforced.
         if (player == null || reinforced <= 0) return json(Pair("strength", 0), Pair("ammo", 0), Pair("fuel", 0))
         gameMap.undoState.invalidate(unit, UndoInvalidation.IRREVERSIBLE_ACTION)
         player.resupplyUnit(unit, supply)
+        LogisticsReserves.draw(plan)
         gameMap.delAttackSel()
         gameMap.delMoveSel()
         return json(Pair("strength", reinforced), Pair("ammo", supply.ammo), Pair("fuel", supply.fuel))

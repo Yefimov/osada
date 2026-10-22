@@ -1,6 +1,7 @@
 package org.osada.model
 
 import org.osada.rules.Barrage
+import org.osada.rules.LogisticsReserves
 
 /**
  * The map-side half of OG 9.2's barrage: the targeting overlay, and firing one.
@@ -48,6 +49,7 @@ internal fun GameMap.fireBarrage(
     }
     val result = Barrage.resolve(this, unit, cell)
     clearBarrageTargeting()
+    LogisticsReserves.stockNewDepots(this)
     // The shot is gone, so the strip and the ranges have to be rebuilt from the new turn state —
     // and a wrecked bridge or a rubbled hex changes what everything around it costs to enter.
     if (!unit.hasMoved) setMoveRange(unit)

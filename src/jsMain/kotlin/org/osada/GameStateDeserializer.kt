@@ -76,6 +76,7 @@ object GameStateDeserializer {
         unit.moveLeft = data.moveLeft as? Int ?: 0
         unit.ammo = data.ammo as? Int ?: 0
         unit.fuel = data.fuel as? Int ?: 0
+        unit.logisticsReserve = data.logisticsReserve as? Int ?: -1
     }
 
     private fun applyUnitProgress(

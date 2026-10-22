@@ -5,7 +5,6 @@ import org.osada.model.Cell
 import org.osada.model.GameMap
 import org.osada.model.GameUnit
 import org.osada.model.getUnitById
-import org.osada.multiplayer.client.OsadaMultiplayer
 
 /**
  * Getting formations INTO a hangar ([CarrierHangars] owns what happens inside one).
@@ -94,8 +93,8 @@ internal object HangarStowage {
             CarrierHangars.holdsAircraft(container)
 
     /**
-     * Whether reserve aircraft [unit] may be placed straight into [container] at deployment. Never in
-     * a multiplayer room yet: the host has no stow order (`docs/multiplayer/pending-features.md`).
+     * Whether reserve aircraft [unit] may be placed straight into [container] at deployment. In a
+     * room the click becomes `StowInHangar`, which the host checks against this same predicate.
      */
     fun canStowAtDeployment(
         unit: GameUnit,
@@ -103,7 +102,6 @@ internal object HangarStowage {
         side: Int,
     ): Boolean =
         CarrierHangars.active() &&
-            !OsadaMultiplayer.active &&
             UnitPredicates.isAir(unit) &&
             !unit.isDeployed &&
             !container.destroyed &&

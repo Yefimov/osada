@@ -26,6 +26,15 @@ internal class UndoState {
     var savedUnit: GameUnit? = null
     var oldOwner: Int? = null
     var oldFlag: Int? = null
+
+    /** The captured hex's `Hex.supplyPrepPlayer` before the capture, so Undo takes it back too. */
+    var oldSupplyPrep: Int? = null
+
+    /** The built depot's owner before an enemy move took it (`rules/LogisticsReserves.captureBy`). */
+    var oldDepotPlayer: Int? = null
+
+    /** Built depots the move's own result stocked (`rules/LogisticsReserves.stockNewDepots`). */
+    var stockedDepots: List<org.osada.rules.LogisticsReserves.Stocked> = emptyList()
     var oldVictorySide: Int? = null
     var prestigeGain: Int? = null
     var scoreGain: Int? = null
@@ -55,6 +64,9 @@ internal class UndoState {
         savedUnit = null
         oldOwner = null
         oldFlag = null
+        oldSupplyPrep = null
+        oldDepotPlayer = null
+        stockedDepots = emptyList()
         oldVictorySide = null
         prestigeGain = null
         scoreGain = null

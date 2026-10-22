@@ -56,6 +56,7 @@ object UIBuilder {
             "build_airfield" to ActionIcons.BUILD_AIRFIELD,
             "build_port" to ActionIcons.BUILD_PORT,
             "build_station" to ActionIcons.BUILD_STATION,
+            "build_depot" to ActionIcons.BUILD_DEPOT,
             "repair" to ActionIcons.REPAIR,
             "demolish" to ActionIcons.DEMOLISH,
             "blow_rail" to ActionIcons.BLOW_RAIL,
@@ -98,7 +99,15 @@ object UIBuilder {
             "11" to Pair("4", "Air Bomber"),
             UnitClass.DESTROYER.value.toString() to Pair("", "Naval"),
             UnitClass.FORTIFICATION.value.toString() to Pair("", "Fortification"),
+            // OSADA's logistics formations (2026-10-21): the Ground Transport class, listing only
+            // the Supply-tagged columns ([logisticsTabClass]); shown only under the logistics policy.
+            UnitClass.GROUND_TRANSPORT.value.toString() to Pair("", "Logistics"),
         )
+
+    /** The Logistics tab's class. Its list is filtered to `LogisticsEquipment` variants -- plain
+     *  prime movers are attached to the unit they haul, never bought -- and the whole tab is hidden
+     *  while the logistics policy is off ([syncLogisticsTabVisibility]). */
+    val logisticsTabClass: Int = UnitClass.GROUND_TRANSPORT.value
 
     /** The Naval tab's own class. The other seven naval classes merge into it via
      *  [eqClassTabGroups]; `EquipmentWindowController` hides the whole tab on a map with no water. */
@@ -155,6 +164,11 @@ object UIBuilder {
      */
     fun syncNavalTabVisibility(hasWater: Boolean) {
         byId("eqclass-$navalTabClass")?.style?.display = if (hasWater) "" else "none"
+    }
+
+    /** Hides the Logistics tab unless the OSADA logistics policy runs: nothing in it is on sale then. */
+    fun syncLogisticsTabVisibility(policyOn: Boolean) {
+        byId("eqclass-$logisticsTabClass")?.style?.display = if (policyOn) "" else "none"
     }
 
     /** Every [UnitClass] the tab for [classValue] should list: the tab's own class first, then any

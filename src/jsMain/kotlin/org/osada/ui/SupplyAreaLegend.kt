@@ -9,8 +9,15 @@ import org.osada.model.Cell
 import org.osada.model.GameMap
 import org.osada.model.Hex
 import org.osada.model.isWorking
+import org.osada.rules.ActionAvailability
+import org.osada.rules.ActionBlockReason
+import org.osada.rules.ActionEffectKind
 import org.osada.rules.HexSupply
+import org.osada.rules.LogisticsPolicy
 import org.osada.rules.SupplySource
+import org.osada.rules.UnitActionAvailability
+import org.osada.rules.UnitActionContext
+import org.osada.rules.UnitActionId
 import org.osada.rules.UnitPredicates
 import org.osada.rules.ruleset.ActiveRuleset
 import org.osada.rules.ruleset.RuleKey
@@ -43,7 +50,12 @@ internal object SupplyAreaLegend {
         if (legend == null) return
         if (legend.hidden == shown) legend.hidden = !shown
         if (!shown || map == null) return
-        val mode = if (SupplyAreaOverlay.regional()) "regional" else "standard"
+        val mode =
+            when {
+                SupplyAreaOverlay.regional() && LogisticsPolicy.enabled() -> "logistics"
+                SupplyAreaOverlay.regional() -> "regional"
+                else -> "standard"
+            }
         if (legend.getAttribute("data-mode") != mode) {
             legend.setAttribute("data-mode", mode)
             fillLabels(legend)
@@ -74,8 +86,68 @@ internal object SupplyAreaLegend {
             val head =
                 reading.percent?.let { I18n.t("hud.supply_legend.hex", mapOf("terrain" to terrain, "value" to it)) }
                     ?: terrain
-            listOf(Line("head", head)) + statusLines(reading, hex)
+            // Distinct: a built depot explained on its own hex is both the hex's supplier and its holder.
+            (
+                listOf(Line("head", head)) + statusLines(reading, hex) + outcomeLines(map, cell, side) +
+                    SupplyLegendReserve.holderLines(map, cell, side)
+            ).distinctBy { it.text }
         }
+    }
+
+    /**
+     * For the selected own formation standing on the explained hex: what Resupply would actually
+     * do NOW -- the ammunition and fuel it gains, from the same availability the action button
+     * reads -- or why it cannot: already resupplied, already acted (moved or fired with no connected
+     * depot alongside), or fully supplied. A share is not enough on its own: rounding and the
+     * minimum of one make small capacities behave unlike the percentage.
+     */
+    private fun outcomeLines(
+        map: GameMap,
+        cell: Cell,
+        side: Int,
+    ): List<Line> {
+        val unit =
+            map.currentUnit?.takeIf { unit ->
+                val here = unit.getPos()?.let { it.row == cell.row && it.col == cell.col } == true
+                here && unit.player?.side == side && UnitPredicates.isGround(unit)
+            }
+        val player = map.currentPlayer
+        if (unit == null || player == null) return emptyList()
+        val context = UnitActionContext(map, unit, player)
+        val availability = UnitActionAvailability.forAction(UnitActionId.RESUPPLY, context)
+        val reasons = availability.reasons.map { it.reason }
+        return when {
+            availability.enabled -> gainLines(availability) + SupplyLegendReserve.drawLines(map, unit)
+            ActionBlockReason.ALREADY_RESUPPLIED in reasons ->
+                listOf(Line("dim", I18n.t("hud.supply_legend.resupplied")))
+            ActionBlockReason.FULLY_SUPPLIED in reasons -> listOf(Line("dim", I18n.t("hud.supply_legend.full")))
+            ActionBlockReason.ALREADY_MOVED in reasons || ActionBlockReason.ALREADY_FIRED in reasons ->
+                listOf(Line("bad", I18n.t("hud.supply_legend.acted")))
+            else -> emptyList()
+        }
+    }
+
+    private fun gainLines(availability: ActionAvailability): List<Line> {
+        fun amount(kind: ActionEffectKind) = availability.effects.firstOrNull { it.kind == kind }?.amount ?: 0
+        val lines =
+            mutableListOf(
+                Line(
+                    "good",
+                    I18n.t(
+                        "hud.supply_legend.gain",
+                        mapOf(
+                            "ammo" to amount(ActionEffectKind.SUPPLY_AMMO),
+                            "fuel" to amount(ActionEffectKind.SUPPLY_FUEL),
+                        ),
+                    ),
+                ),
+            )
+        val tAmmo = amount(ActionEffectKind.SUPPLY_TRANSPORT_AMMO)
+        val tFuel = amount(ActionEffectKind.SUPPLY_TRANSPORT_FUEL)
+        if (tAmmo > 0 || tFuel > 0) {
+            lines += Line("good", I18n.t("hud.supply_legend.gain_transport", mapOf("ammo" to tAmmo, "fuel" to tFuel)))
+        }
+        return lines
     }
 
     /** Why the hex reads as it does: the unit card's factor lines, or the reason it is unshaded. */
@@ -147,7 +219,11 @@ internal object SupplyAreaLegend {
 
     private fun fillLabels(legend: HTMLElement) {
         val mode =
-            if (SupplyAreaOverlay.regional()) "hud.supply_legend.mode_regional" else "hud.supply_legend.mode_standard"
+            when {
+                SupplyAreaOverlay.regional() && LogisticsPolicy.enabled() -> "hud.supply_legend.mode_logistics"
+                SupplyAreaOverlay.regional() -> "hud.supply_legend.mode_regional"
+                else -> "hud.supply_legend.mode_standard"
+            }
         setText(legend.querySelector(".osada-supply-legend__title"), I18n.t("hud.supply_legend.title"))
         setText(legend.querySelector(".osada-supply-legend__mode"), I18n.t(mode))
     }

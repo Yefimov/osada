@@ -96,6 +96,25 @@ class EquipmentLoadFailureTest {
     }
 
     @Test
+    fun aSupportNationTheIndexHasNoFileForIsNotFetched() {
+        // bn5s04 and 15 other scenarios author `flag="362"`; a restore adds that flag as a support
+        // nation, and file 362 does not exist. The index lists only file 14 here.
+        val restored =
+            Player().apply {
+                country = 13
+                supportCountries.add(362)
+            }
+        val attempts = installAnswering { _, _ -> EquipmentFetch.Loaded(EMPTY) }
+
+        Equipment.addPlayersEquipment(listOf(restored), emptySet(), onFailure, onComplete)
+
+        assertEquals(1, completions, "a nation with no equipment of its own does not fail the load")
+        assertTrue(failures.isEmpty())
+        assertFalse(attempts.keys.any { it.endsWith("-362.json") }, "the absent file is never requested")
+        assertTrue(attempts.keys.any { it.endsWith("-14.json") }, "the player's own country still is")
+    }
+
+    @Test
     fun aSecondAttemptThatSucceedsCompletesTheLoad() {
         installAnswering { path, attempt ->
             val firstTryOfFile14 = path.endsWith("-14.json") && attempt == 1

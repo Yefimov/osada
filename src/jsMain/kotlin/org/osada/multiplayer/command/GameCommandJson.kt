@@ -111,6 +111,24 @@ object GameCommandJson {
             PurchaseAttachment::class.simpleName ->
                 PurchaseAttachment(requiredInt(value.unitId, "unitId"), intList(value.slots), actor)
 
+            LandInHangar::class.simpleName ->
+                LandInHangar(requiredInt(value.unitId, "unitId"), requiredInt(value.containerId, "containerId"), actor)
+            LaunchFromHangar::class.simpleName ->
+                LaunchFromHangar(
+                    requiredInt(value.containerId, "containerId"),
+                    requiredInt(value.passengerId, "passengerId"),
+                    coordinate(value.hex),
+                    actor,
+                )
+            StowInHangar::class.simpleName ->
+                StowInHangar(
+                    requiredInt(value.reserveUnitId, "reserveUnitId"),
+                    requiredInt(value.containerId, "containerId"),
+                    actor,
+                )
+            ReturnFromHangarToReserve::class.simpleName ->
+                ReturnFromHangarToReserve(requiredInt(value.unitId, "unitId"), actor)
+
             ProposeTransfer::class.simpleName ->
                 ProposeTransfer(requiredInt(value.unitId, "unitId"), value.toCommanderId as? String, actor)
 

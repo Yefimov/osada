@@ -8,13 +8,14 @@ import org.osada.addResupply
 import org.osada.rules.AirOperations
 import org.osada.rules.CarrierHangars
 import org.osada.rules.DepotSupply
-import org.osada.rules.GameRules
+import org.osada.rules.LogisticsReserves
 import org.osada.rules.Minefields
 import org.osada.rules.PontoonBridges
 import org.osada.rules.RailTransport
 import org.osada.rules.SpottingModel
 import org.osada.rules.SupplyContextRules
-import org.osada.rules.getResupplyValue
+import org.osada.rules.SupplyPreparation
+import org.osada.rules.SupplyRules
 
 /**
  * Hex-grid model and unit/player registry. Owns the grid state, selection ranges, and turn
@@ -199,7 +200,15 @@ class GameMap {
         // formations (`RailTransport.recountPool`). Counted, not tracked, so a train destroyed with
         // its cargo and a save from before the railway was a container both come back right.
         currentPlayer?.let { RailTransport.recountPool(this, it) }
+        // The logistics policy's sources prepared by the incoming player start working now -- before
+        // the round wrap's automatic resupply, which is part of player 0's turn start. A no-op
+        // unless `logistics_policy` is on (`rules/SupplyPreparation`).
+        currentPlayer?.let { SupplyPreparation.beginTurn(this, it) }
         if (currentPlayer?.id == 0) beginNewRound()
+        // The logistics policy's finite reserves: built depots that now have a road to a source get
+        // their one-time stock, and the incoming player's depots take in their intake -- after the
+        // round's automatic resupply has drawn on them (`rules/LogisticsReserves`).
+        currentPlayer?.let { LogisticsReserves.beginTurn(this, it) }
         beginPlayerTurn()
     }
 
@@ -248,7 +257,8 @@ class GameMap {
         units.forEach { CarrierHangars.endRoundForContained(this, it, GameHolder.instance?.spotSide ?: 0) }
         units.forEach { unit ->
             if (unit.isMounted) unmountUnitHandler(unit)
-            val supply = GameRules.getResupplyValue(this, unit, true)
+            val plan = SupplyRules.resupplyPlan(this, unit, true)
+            val supply = plan.supply
             val needsAmmoOrFuel = supply.ammo > 0 || supply.fuel > 0
             val needsTransportSupply = supply.transportAmmo > 0 || supply.transportFuel > 0
             if (needsAmmoOrFuel || needsTransportSupply) {
@@ -257,6 +267,9 @@ class GameMap {
                 // resupply, or the automatic path would be a free way round the cost.
                 DepotSupply.chargeSupplier(this, unit)
                 unit.resupply(supply)
+                // The same accounting as the Resupply order: a depot's finite reserve pays for what
+                // it delivered, and the next formation draws on what is left.
+                LogisticsReserves.draw(plan)
                 val context = SupplyContextRules.getSupplyContext(this, unit)
                 CombatLog.addResupply(unit, SupplyContextRules.logToken(context), context.adjacentEnemies)
             }

@@ -321,6 +321,35 @@ class Hex(
     var installationSpotted: Int = 0
 
     var owner: Int = -1
+
+    /**
+     * The OSADA logistics policy's source preparation (`rules/SupplyPreparation`): the id of the
+     * player whose NEXT turn start makes this captured or occupied source operational, or -1 when
+     * nothing is pending. Only ever set while `logistics_policy` is on, and serialized only when
+     * set, so a map under any other ruleset saves exactly as before.
+     */
+    var supplyPrepPlayer: Int = -1
+
+    /**
+     * For an UNOWNED railway station only: the side whose continuous occupation the preparation
+     * pass has recorded, or -1. The station feeds that side while one of its ground formations
+     * still stands on it and [supplyPrepPlayer] has cleared. Same optional-key rule.
+     */
+    var stationHeldBySide: Int = -1
+
+    /**
+     * A sapper-built supply depot on this hex (`rules/LogisticsReserves`, logistics policy version
+     * 3): the id of the player it belongs to, or -1 for none. A distribution and storage point, never
+     * a supply source. Optional save keys, like the three fields below it.
+     */
+    var depotPlayer: Int = -1
+
+    /** That depot's reserve, in reserve points. */
+    var depotReserve: Int = 0
+
+    /** Whether that depot has had its one-time initial stocking: set once, never cleared while the
+     *  depot stands, so cutting and reconnecting its road cannot refill it for free. */
+    var depotStocked: Boolean = false
     var flag: Int = -1
     var isDeployment: Int = -1
     var victorySide: Int = -1
@@ -438,6 +467,11 @@ class Hex(
         spotMemory = other.spotMemory
         installationSpotted = other.installationSpotted
         owner = other.owner
+        supplyPrepPlayer = other.supplyPrepPlayer
+        stationHeldBySide = other.stationHeldBySide
+        depotPlayer = other.depotPlayer
+        depotReserve = other.depotReserve
+        depotStocked = other.depotStocked
         flag = other.flag
         isDeployment = other.isDeployment
         victorySide = other.victorySide

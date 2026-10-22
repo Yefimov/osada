@@ -6,6 +6,7 @@ import org.osada.hero.HeroCampaign
 import org.osada.rules.EntrenchmentDefence
 import org.osada.rules.ExtendedVictory
 import org.osada.rules.GameRules
+import org.osada.rules.LogisticsReserves
 import org.osada.rules.PontoonBridges
 import org.osada.rules.TriggerHexes
 import org.osada.rules.UnitCapabilities
@@ -188,6 +189,9 @@ internal class MoveExecutor(
             result.isCapture = capture.isCapture
             result.capturePrestige = capture.prestigeGain as? Int ?: 0
             if (gameMap.captureEndsBattleNow(setup.side, capture.isWin == true)) result.isVictorySide = setup.side
+            // A built supply depot passes, with whatever stock is left, to the enemy formation that
+            // could take the hex it stands on (`rules/LogisticsReserves.captureBy`); Undo takes it back.
+            gameMap.undoState.oldDepotPlayer = unit.player?.let { LogisticsReserves.captureBy(gameMap, toHex, it) }
         }
 
         val totalCost = if (totalCostIn < 0) 0 else totalCostIn
@@ -326,6 +330,9 @@ internal class MoveExecutor(
             gameMap.invalidateDeployZones()
         }
         gameMap.undoState.oldFlag?.let { fromHex.flag = it }
+        gameMap.undoState.oldSupplyPrep?.let { fromHex.supplyPrepPlayer = it }
+        gameMap.undoState.oldDepotPlayer?.let { fromHex.depotPlayer = it }
+        LogisticsReserves.unstock(gameMap.undoState.stockedDepots)
         gameMap.undoState.oldVictorySide?.let { vs ->
             gameMap.updateVictorySides(1 - player.side, fromHex.getPos())
             fromHex.victorySide = vs

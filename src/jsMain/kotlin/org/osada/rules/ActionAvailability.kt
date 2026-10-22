@@ -60,6 +60,11 @@ enum class UnitActionId(
     /** OG 9.3.6's railroad station — the fifth facility, added 2026-08-27 once the per-hex station
      *  flag was located and the 915 authored ones imported (`rules/EngineeringWork.STATION`). */
     BUILD_STATION("build_station"),
+
+    /** OSADA's field supply depot, under the logistics policy's version 3
+     *  (`rules/EngineeringWork.DEPOT`). On the main strip, and only where a depot can be built: the
+     *  Build menu's six slots hold OG's five facilities and Back. */
+    BUILD_DEPOT("build_depot"),
     REPAIR("repair"),
     DEMOLISH("demolish"),
 

@@ -102,6 +102,14 @@ class CoopState(
     /** Identity of the turn the [done] set belongs to; a change of turn clears it. */
     var turnKey: String = ""
 
+    /**
+     * Set by the host when the campaign data cannot route this battle's result
+     * (`Game.refuseInvalidTransition`): the target it named, or "—". The host commits nothing and
+     * stops the battle; carried in the shared state so every peer stops at the same battle with
+     * the same reason, after a reconnect and in a checkpoint too. Cleared by the next mission.
+     */
+    var campaignBlocked: String? = null
+
     fun commanderById(id: String?): CoopCommander? = commanders.firstOrNull { it.id == id }
 
     fun historicalCommanderById(id: String?): CoopCommander? =
@@ -376,6 +384,7 @@ class CoopState(
         done.clear()
         ledger = CoopLedger()
         turnKey = ""
+        campaignBlocked = null
     }
 
     private fun summaryOfCurrent(): CoopMissionSummary =

@@ -319,6 +319,7 @@ class UnitActionAvailabilityTest {
                 UnitActionId.BUILD_AIRFIELD,
                 UnitActionId.BUILD_PORT,
                 UnitActionId.BUILD_STATION,
+                UnitActionId.BUILD_DEPOT,
                 UnitActionId.REPAIR,
                 UnitActionId.DEMOLISH,
                 UnitActionId.BLOW_RAIL,

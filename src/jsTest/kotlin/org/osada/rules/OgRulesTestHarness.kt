@@ -215,6 +215,24 @@ abstract class OgRulesTestHarness {
         return unit
     }
 
+    /** Lays a road (or a railway) along [path] with the direction masks a real import carries:
+     *  each step sets the bit pointing onward on one hex and the bit pointing back on the next. */
+    protected fun layRoad(
+        map: GameMap,
+        path: List<Pair<Int, Int>>,
+        rail: Boolean = false,
+    ) {
+        path.zipWithNext().forEach { (a, b) ->
+            val out = RoadNetwork.directionBit(a.first, a.second, b.first, b.second)
+            val back = RoadNetwork.directionBit(b.first, b.second, a.first, a.second)
+            require(out != 0) { "$a and $b are not neighbours" }
+            listOf(Triple(a, out, 0), Triple(b, back, 0)).forEach { (cell, bit, _) ->
+                val hex = map.map!![cell.first][cell.second]
+                if (rail) hex.rail = hex.rail or bit else hex.road = hex.road or bit
+            }
+        }
+    }
+
     /** The player who begins the engineering jobs in these tests. `internal`, not
      *  `protected`: [FacilityOwner] is internal, and a protected member may not expose it. */
     internal fun builderOwner() = FacilityOwner(friendly.id, friendly.country)

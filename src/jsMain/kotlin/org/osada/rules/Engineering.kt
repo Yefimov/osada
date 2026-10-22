@@ -393,7 +393,22 @@ internal object Engineering {
 
             EngineeringWork.BLOW_RAIL -> RailDemolition.cut(hex)
 
-            EngineeringWork.RAZE -> razeFeature(hex)
+            // A built depot goes first and alone: the charge is laid under the stores, not the
+            // ground they stand on (`rules/LogisticsReserves.destroy`).
+            EngineeringWork.RAZE ->
+                if (LogisticsReserves.hasDepot(
+                        hex,
+                    )
+                ) {
+                    LogisticsReserves.destroy(hex)
+                } else {
+                    razeFeature(hex)
+                }
+
+            EngineeringWork.DEPOT -> {
+                LogisticsReserves.establish(hex, owner.playerId)
+                hex.sapperWorks = hex.sapperWorks or SapperWorks.DEPOT
+            }
 
             EngineeringWork.REPAIR -> repair(hex, owner)
         }

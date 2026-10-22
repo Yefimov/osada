@@ -82,6 +82,10 @@ internal class EquipmentWindowController(
         populateUnitStrip(unitClass, eqmode, eqUserSel, map, currentPlayer, unitList, coreList)
 
         UIBuilder.syncNavalTabVisibility(map.hasWaterAccess())
+        UIBuilder.syncLogisticsTabVisibility(
+            org.osada.rules.LogisticsPolicy
+                .enabled(),
+        )
         val (selectedClass, isAll) = resolveSelectedClassAndTabs(unitClass, eqmode, eqUserSel)
         // Localized, and it names what the tab actually does. It was one hardcoded English string
         // ending "upgrades for <country>" in all three modes, so the Purchase tab -- where nothing

@@ -139,11 +139,21 @@ object EquipmentCountryIndex {
         return found
     }
 
+    /**
+     * Whether merged country FILE [file] exists, i.e. owns at least one equipment run. True while
+     * the index is unavailable: without it nothing is known, and the caller keeps fetching.
+     */
+    fun hasCountryFile(file: Int): Boolean = segments?.any { it.countryFile == file } ?: true
+
     /** Every country file needed to resolve [eqids]; empty when the index is unavailable. */
     fun countryFilesFor(eqids: Iterable<Int>): Set<Int> {
         if (segments == null) return emptySet()
         val files = mutableSetOf<Int>()
-        eqids.forEach { eqid -> if (eqid > 0) countryFileFor(eqid)?.let { files.add(it) } }
+        eqids.forEach { eqid ->
+            // A logistics variant is built inside its SOURCE's country file (`LogisticsEquipment`).
+            val lookup = LogisticsEquipment.sourceOf(eqid) ?: eqid
+            if (eqid > 0) countryFileFor(lookup)?.let { files.add(it) }
+        }
         return files
     }
 

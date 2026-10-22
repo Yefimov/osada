@@ -8,6 +8,7 @@ import org.osada.model.Hex
 import org.osada.model.SapperWorks
 import org.osada.rules.Engineering
 import org.osada.rules.EngineeringWork
+import org.osada.rules.LogisticsReserves
 import org.osada.rules.PontoonBridges
 
 /**
@@ -43,6 +44,7 @@ internal class BuiltFacilityRenderer(
         x: Double,
         y: Double,
     ) {
+        if (LogisticsReserves.hasDepot(hex)) drawDepot(x, y)
         val img = rc.builtFacilitiesImage
         val ready = img != null && img.complete == true && (img.naturalWidth as? Int ?: 0) > 0
         if (!ready) return
@@ -71,9 +73,36 @@ internal class BuiltFacilityRenderer(
         }
     }
 
+    /**
+     * A built field supply depot (`rules/LogisticsReserves`): three stacked crates in the hex's
+     * lower half. OG has no such work, so it has no sprite in `hex_marks.png`; drawn on the canvas,
+     * like terrain, for both sides -- its stock is shown only to its owner, in the Supply view.
+     */
+    private fun drawDepot(
+        x: Double,
+        y: Double,
+    ) {
+        val ctx = rc.hexesCtx ?: return
+        val cx = x + rc.hexTopWidth / 2
+        val cy = y + DEPOT_CENTRE_Y
+        ctx.save()
+        ctx.fillStyle = "#8a6a3a"
+        ctx.strokeStyle = "#2a1d0e"
+        ctx.lineWidth = CRATE_OUTLINE
+        listOf(-CRATE - CRATE_GAP to 0.0, CRATE_GAP to 0.0, -CRATE / 2 to -CRATE - CRATE_GAP).forEach { (dx, dy) ->
+            ctx.fillRect(cx + dx, cy + dy, CRATE, CRATE)
+            ctx.strokeRect(cx + dx, cy + dy, CRATE, CRATE)
+        }
+        ctx.restore()
+    }
+
     private companion object {
         const val CELL_WIDTH = 62.0
         const val CELL_HEIGHT = 52.0
+        const val CRATE = 8.0
+        const val CRATE_GAP = 1.0
+        const val CRATE_OUTLINE = 1.2
+        const val DEPOT_CENTRE_Y = 30.0
     }
 }
 

@@ -55,6 +55,17 @@ internal object ActionIcons {
             """<rect x="4" y="2.5" width="16" height="6.5" rx="1.2"/>""" +
             """<rect x="10.3" y="8" width="3.4" height="14" rx="1.2"/></g></svg>"""
 
+    /** Stacked supply crates under a hammer: OSADA's field supply depot. */
+    const val BUILD_DEPOT: String =
+        """<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="scale(.86)">""" +
+            """<path fill-rule="evenodd" d="M1 11h8v8H1zm2 2v4h4v-4zM10.5 11h8v8h-8zm2 2v4h4v-4z""" +
+            """M5.7 3h8v8h-8zm2 2v4h4V5z"/>""" +
+            """<path d="M.5 19.6h19v1.2H.5z"/></g>""" +
+            """<g transform="translate(10.5 10.5) scale(.56) rotate(45 12 12)" stroke="#16120d"""" +
+            """ stroke-width="3" stroke-linejoin="round" paint-order="stroke">""" +
+            """<rect x="4" y="2.5" width="16" height="6.5" rx="1.2"/>""" +
+            """<rect x="10.3" y="8" width="3.4" height="14" rx="1.2"/></g></svg>"""
+
     /** A station building over the track. */
     const val BUILD_STATION: String =
         """<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="scale(.86)">""" +

@@ -5,6 +5,7 @@ import org.osada.addSurrender
 import org.osada.hero.HeroCampaign
 import org.osada.rules.CombatPositioning
 import org.osada.rules.CombatResolver
+import org.osada.rules.LogisticsReserves
 import org.osada.rules.supportFiresAtHalfStrength
 
 /** One defender-side support shot fired before the main exchange, in firing order. */
@@ -122,6 +123,9 @@ internal fun GameMap.executeAttack(
         }
     }
     attacker.isSurprised = false
+    // A destroyed or retreated enemy may open a built depot's road: stocked now, not at the next
+    // hand-over (`rules/LogisticsReserves`). Combat already ended any undo.
+    LogisticsReserves.stockNewDepots(this)
     val outcome = AttackOutcome(result, supportShots, attackStopped, retreat, surrender)
     AttackObservers.onResolved?.invoke(
         this,

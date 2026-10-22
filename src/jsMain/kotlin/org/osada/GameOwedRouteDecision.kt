@@ -83,13 +83,28 @@ private fun Game.offerOwedRouteDecision(
  */
 private fun Game.refuseInvalidTransition(problem: CampaignTransitionProblem) {
     console.error("[OSADA] campaign '${campaign?.file}' cannot continue: ${problem.describe()}")
+    val target = problem.target?.toString() ?: "—"
+    // In a room the host decides this; the shared state tells every peer (`showCampaignBlocked`).
+    org.osada.multiplayer.coop.CoopRuntime.state
+        ?.campaignBlocked = target
+    showCampaignBlocked(target)
+}
+
+/**
+ * Stops this battle with the invalid-transition message. Run by the host that refused the
+ * transition and, in a room, by each peer on EVERY snapshot carrying `CoopState.campaignBlocked`:
+ * a restore runs `setupGameState`, which clears [Game.gameEnded], so the stop is reapplied each
+ * time and only the message is limited to once per battle ([announce], `OsadaMultiplayer`).
+ */
+internal fun Game.showCampaignBlocked(
+    target: String,
+    announce: Boolean = true,
+) {
     gameEnded = true
+    if (!announce) return
     UIBuilder.message(
         I18n.t("game.error.title"),
-        I18n.t(
-            "game.campaign.invalid_transition",
-            mapOf("mission" to (scenario?.name ?: "—"), "target" to (problem.target?.toString() ?: "—")),
-        ),
+        I18n.t("game.campaign.invalid_transition", mapOf("mission" to (scenario?.name ?: "—"), "target" to target)),
     ) { ui?.mainMenuButton("options") }
 }
 

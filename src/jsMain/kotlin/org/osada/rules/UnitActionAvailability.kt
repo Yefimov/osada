@@ -75,6 +75,7 @@ object UnitActionAvailability {
             engineering(context, UnitActionId.BUILD_AIRFIELD),
             engineering(context, UnitActionId.BUILD_PORT),
             engineering(context, UnitActionId.BUILD_STATION),
+            engineering(context, UnitActionId.BUILD_DEPOT),
             engineering(context, UnitActionId.REPAIR),
             engineering(context, UnitActionId.DEMOLISH),
             engineering(context, UnitActionId.BLOW_RAIL),
@@ -105,6 +106,7 @@ object UnitActionAvailability {
             UnitActionId.BUILD_AIRFIELD,
             UnitActionId.BUILD_PORT,
             UnitActionId.BUILD_STATION,
+            UnitActionId.BUILD_DEPOT,
             UnitActionId.REPAIR,
             UnitActionId.DEMOLISH,
             UnitActionId.BLOW_RAIL,
@@ -253,7 +255,10 @@ object UnitActionAvailability {
 
         val reasons = mutableListOf<ActionBlock>()
         addTurnBlock(context, reasons)
-        addSpentActionBlocks(unit, reasons)
+        // A depot alongside lifts the moved/fired bar for ammo and fuel (`SupplyRules.canResupply`,
+        // `rules/DepotSupply`). This strip blocked it anyway until 2026-10-21, so the Resupply chip
+        // stayed disabled beside a depot the rules said could serve -- found by the logistics probe.
+        addSpentActionBlocks(unit, reasons, depotServes = depotAssists(context.map, unit))
         addSupplyTerrainBlocks(context, reasons)
         if (!SupplyRules.needsSupply(unit)) reasons += ActionBlock(ActionBlockReason.FULLY_SUPPLIED)
 
@@ -652,6 +657,7 @@ object UnitActionAvailability {
             UnitActionId.BUILD_AIRFIELD to EngineeringWork.AIRFIELD,
             UnitActionId.BUILD_PORT to EngineeringWork.PORT,
             UnitActionId.BUILD_STATION to EngineeringWork.STATION,
+            UnitActionId.BUILD_DEPOT to EngineeringWork.DEPOT,
             UnitActionId.REPAIR to EngineeringWork.REPAIR,
             UnitActionId.BLOW_RAIL to EngineeringWork.BLOW_RAIL,
         )
@@ -761,11 +767,13 @@ object UnitActionAvailability {
     private fun addSpentActionBlocks(
         unit: GameUnit,
         reasons: MutableList<ActionBlock>,
+        depotServes: Boolean = false,
     ) {
         if (unit.hasResupplied) {
             reasons += ActionBlock(ActionBlockReason.ALREADY_RESUPPLIED)
             return
         }
+        if (depotServes) return
         if (unit.hasMoved) reasons += ActionBlock(ActionBlockReason.ALREADY_MOVED)
         if (unit.hasFired) reasons += ActionBlock(ActionBlockReason.ALREADY_FIRED)
     }

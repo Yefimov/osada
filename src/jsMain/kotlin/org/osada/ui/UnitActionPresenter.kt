@@ -1,17 +1,21 @@
 package org.osada.ui
 
+import org.osada.GameHolder
 import org.osada.GroundCondition
 import org.osada.i18n.GameText
 import org.osada.i18n.I18n
 import org.osada.model.GameMap
 import org.osada.model.GameUnit
 import org.osada.model.TerrainEx
+import org.osada.model.getPlayer
 import org.osada.rules.ActionAvailability
 import org.osada.rules.ActionBlock
 import org.osada.rules.ActionEffect
 import org.osada.rules.ActionEffectKind
 import org.osada.rules.Airbase
+import org.osada.rules.LogisticsPolicy
 import org.osada.rules.RailTransport
+import org.osada.rules.ReserveTerms
 import org.osada.rules.SupplyContext
 import org.osada.rules.SupplyContextRules
 import org.osada.rules.SupplySource
@@ -175,7 +179,8 @@ internal object UnitActionPresenter {
         when (context.source) {
             SupplySource.AIRFIELD_CARRIER -> lines += Line(DIM, I18n.t("unit_info.supply_factor.airfield"))
             SupplySource.NAVAL -> lines += Line(DIM, I18n.t("unit_info.supply_factor.naval"))
-            SupplySource.DEPOT -> lines += Line(GOOD, I18n.t("unit_info.supply_factor.depot"))
+            SupplySource.DEPOT ->
+                depotLines(context, withTotal).forEach { (tone, text) -> lines += Line(tone, text) }
             SupplySource.NONE -> return lines
             SupplySource.GROUND -> lines += groundFactorLines(context, withTotal)
         }
@@ -218,6 +223,7 @@ internal object UnitActionPresenter {
                 )
         }
         regionalSupplyLine(context)?.let { (tone, text) -> lines += Line(tone, text) }
+        logisticsLines(context).forEach { (tone, text) -> lines += Line(tone, text) }
         if (withTotal) {
             lines += Line(DIM, I18n.t("unit_info.supply_factor.total", mapOf("value" to context.efficiencyPercent)))
         }
@@ -282,3 +288,89 @@ private fun regionalSupplyLine(context: SupplyContext): Pair<String, String>? {
 }
 
 private const val REGIONAL_FULL_PERCENT = 100
+
+/** OG's depot, or under the logistics policy a connected one whose route still caps the refill. */
+private fun depotLines(
+    context: SupplyContext,
+    withTotal: Boolean,
+): List<Pair<String, String>> {
+    val reserve = context.reserve
+    return when {
+        context.deliveryCeiling == null -> listOf("good" to I18n.t("unit_info.supply_factor.depot"))
+        reserve != null -> reserveLines(reserve) + totalLine(context, withTotal)
+        else ->
+            listOf("good" to I18n.t("unit_info.supply_factor.depot_connected")) +
+                listOfNotNull(regionalSupplyLine(context)) +
+                logisticsLines(context) +
+                totalLine(context, withTotal)
+    }
+}
+
+private fun totalLine(
+    context: SupplyContext,
+    withTotal: Boolean,
+): List<Pair<String, String>> =
+    if (withTotal) {
+        listOf("dim" to I18n.t("unit_info.supply_factor.total", mapOf("value" to context.efficiencyPercent)))
+    } else {
+        emptyList()
+    }
+
+/**
+ * A depot's finite reserve (`rules/LogisticsReserves`, policy version 3): what it holds, whether it
+ * is replenished and by how much, and what this delivery draws -- or that its stock limits it.
+ */
+internal fun reserveLines(terms: ReserveTerms): List<Pair<String, String>> {
+    val args = mapOf("stock" to terms.stock, "capacity" to terms.capacity)
+    val head = if (terms.built) "unit_info.supply_factor.reserve_built" else "unit_info.supply_factor.reserve"
+    val lines = mutableListOf("good" to I18n.t(head, args))
+    lines +=
+        if (terms.connected && terms.stock >= terms.capacity) {
+            "dim" to I18n.t("unit_info.supply_factor.reserve_connected_full")
+        } else if (terms.connected) {
+            "dim" to I18n.t("unit_info.supply_factor.reserve_connected", mapOf("value" to terms.intake))
+        } else {
+            "bad" to I18n.t("unit_info.supply_factor.reserve_cut_off")
+        }
+    val drawArgs = mapOf("charge" to terms.charge, "wanted" to terms.wanted, "stock" to terms.stock)
+    when {
+        terms.limitedByStock -> lines += "bad" to I18n.t("unit_info.supply_factor.reserve_limited", drawArgs)
+        terms.charge > 0 -> lines += "dim" to I18n.t("unit_info.supply_factor.reserve_charge", drawArgs)
+    }
+    return lines
+}
+
+/**
+ * The logistics policy's terms (`rules/LogisticsPolicy`): the delivery ceiling, a cut-off depot
+ * alongside, and a source on this hex that is still preparing. Empty when the policy is off.
+ */
+private fun logisticsLines(context: SupplyContext): List<Pair<String, String>> {
+    val ceiling = context.deliveryCeiling ?: return emptyList()
+    val lines = mutableListOf<Pair<String, String>>()
+    if (context.source == SupplySource.GROUND) {
+        val key =
+            when {
+                ceiling >= LogisticsPolicy.FACILITY_CEILING -> "unit_info.supply_factor.ceiling_facility"
+                ceiling >= LogisticsPolicy.ROAD_FIELD_CEILING -> "unit_info.supply_factor.ceiling_road"
+                else -> "unit_info.supply_factor.ceiling_field"
+            }
+        lines += "dim" to I18n.t(key, mapOf("value" to ceiling))
+    }
+    if (context.depotCutOff) lines += "bad" to I18n.t("unit_info.supply_factor.depot_cut_off")
+    if (context.depotEmpty) lines += "bad" to I18n.t("unit_info.supply_factor.depot_empty")
+    context.preparing?.let { preparing ->
+        val player =
+            GameHolder.instance
+                ?.scenario
+                ?.map
+                ?.getPlayer(preparing.playerId)
+                ?.getCountryName()
+                .orEmpty()
+        val suffix = if (preparing.needsHolding) "preparing_held" else "preparing"
+        val key = "unit_info.supply_factor.$suffix"
+        // The local source is inactive, which is not the same as no supply: name the share this
+        // hex gets right now, so the line cannot be read as "nothing arrives here".
+        lines += "bad" to I18n.t(key, mapOf("player" to player, "value" to context.efficiencyPercent))
+    }
+    return lines
+}

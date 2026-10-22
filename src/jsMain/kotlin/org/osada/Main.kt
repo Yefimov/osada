@@ -77,6 +77,9 @@ private fun bootGame() {
     // A provider sign-in returns to `/#osada-account=...`; read it before anything rewrites the URL.
     org.osada.account.OnlineAccount
         .consumeRedirect()
+    // A room invitation (`#osada-join=CODE`) prefills the Join card; it opens nothing by itself.
+    org.osada.multiplayer.ui.RoomInvitation
+        .consume()
     game.init()
     console.log("[osada] game.init() returned")
     org.osada.cloud.CloudSync

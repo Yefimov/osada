@@ -6,6 +6,7 @@ import org.osada.model.Equipment
 import org.osada.model.EquipmentData
 import org.osada.model.GameMap
 import org.osada.model.GameUnit
+import org.osada.model.LogisticsEquipment
 import org.osada.model.Player
 import org.osada.model.getCountriesEquipmentAll
 import org.osada.model.getCountriesEquipmentByClasses
@@ -114,11 +115,14 @@ internal object EquipmentWindowState {
             // Air defence also shows Flak, Naval shows all eight ship classes, etc. Without this,
             // 13 of the 21 classes had no tab at all.
             val eqClasses = UIBuilder.classesForTab(selectedClass)
-            if (allCountries) {
-                Equipment.getCountriesEquipmentByClasses(eqClasses, countryIds, sortProperty, descending)
-            } else {
-                Equipment.getCountryEquipmentByClasses(eqClasses, countryId, sortProperty, descending)
-            }
+            val list =
+                if (allCountries) {
+                    Equipment.getCountriesEquipmentByClasses(eqClasses, countryIds, sortProperty, descending)
+                } else {
+                    Equipment.getCountryEquipmentByClasses(eqClasses, countryId, sortProperty, descending)
+                }
+            // The Logistics tab is the Ground Transport class, but sells only supply columns.
+            if (selectedClass == UIBuilder.logisticsTabClass) list.filter { LogisticsEquipment.isVariant(it) } else list
         }
 
     /** The tab that owns [uclass]: itself if it has its own tab, otherwise the tab it was merged

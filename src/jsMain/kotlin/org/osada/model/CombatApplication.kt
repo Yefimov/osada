@@ -16,6 +16,7 @@ import org.osada.rules.HexGeometry
 import org.osada.rules.Kamikaze
 import org.osada.rules.Sabotage
 import org.osada.rules.SupplyContextRules
+import org.osada.rules.SupplyPreparation
 import org.osada.rules.TriggerHexes
 import org.osada.rules.UnitCapabilities
 import org.osada.rules.UnitPredicates
@@ -429,7 +430,10 @@ internal class CombatApplication(
         if (notCapturable || oldOwnerSide == side) return
 
         gameMap.undoState.oldOwner = hex.owner
+        gameMap.undoState.oldSupplyPrep = hex.supplyPrepPlayer
         hex.owner = player.id
+        // The logistics policy: a captured source works from the captor's next turn start.
+        SupplyPreparation.onCaptured(hex, player)
         // Ownership decides the supply-hex half of the deploy zone, so the cached zones are stale
         // the moment a hex changes hands — capturing a port has to open deployment on it this turn.
         gameMap.invalidateDeployZones()

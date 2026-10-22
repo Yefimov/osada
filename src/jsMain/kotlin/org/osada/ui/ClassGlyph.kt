@@ -40,6 +40,7 @@ internal object ClassGlyph {
             "10" to "fighters",
             "11" to "bombers",
             "15" to "naval",
+            "7" to "logistics",
         )
 
     /** The tab [uclass] is listed under -- its own, or the one it is merged into (Flak under Air

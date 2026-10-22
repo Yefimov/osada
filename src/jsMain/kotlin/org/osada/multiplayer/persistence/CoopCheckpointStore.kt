@@ -2,6 +2,7 @@ package org.osada.multiplayer.persistence
 
 import org.osada.multiplayer.coop.CoopCheckpoint
 import org.osada.multiplayer.sync.MultiplayerSnapshot
+import org.osada.save.SaveStatus
 import org.osada.storage.BrowserStorage
 import org.osada.storage.localStorage
 
@@ -14,12 +15,40 @@ internal object CoopCheckpointStore {
     var durable: Boolean = true
         private set
 
+    /** Why the newest checkpoint is not on disk, or null while [durable]. */
+    var failureReason: String? = null
+        private set
+
+    /**
+     * Told once per session when a write first fails (co-op §14.9: "warns with an export"). The
+     * previous disk checkpoint is untouched by a failed write; the newest one lives in [memory].
+     */
+    var onDurabilityLost: ((reason: String) -> Unit)? = null
+
+    /** True while the newest acknowledged checkpoint exists only in this page's memory. */
+    val heldInMemoryOnly: Boolean get() = !durable && memory != null
+
     fun save(snapshot: MultiplayerSnapshot) {
         val checkpoint = CoopCheckpoint.fromSnapshot(snapshot)
         memory = checkpoint
         // A write into the session-memory fallback (site storage denied) succeeds but survives
         // nothing: only a reachable store counts as durable.
-        durable = runCatching { localStorage.setItem(KEY, checkpoint.encode()) }.isSuccess && BrowserStorage.persistent
+        val written = runCatching { localStorage.setItem(KEY, checkpoint.encode()) }
+        val wasDurable = durable
+        durable = written.isSuccess && BrowserStorage.persistent
+        failureReason =
+            when {
+                durable -> null
+                written.isFailure -> written.exceptionOrNull()?.message ?: written.exceptionOrNull().toString()
+                else -> SaveStatus.SESSION_ONLY
+            }
+        if (wasDurable && !durable) onDurabilityLost?.invoke(failureReason ?: SaveStatus.SESSION_ONLY)
+    }
+
+    /** A new room: report the next failure again. The in-memory checkpoint stays exportable. */
+    fun beginSession() {
+        durable = true
+        failureReason = null
     }
 
     fun latest(): CoopCheckpoint? =

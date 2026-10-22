@@ -50,20 +50,47 @@ object SupplyRules {
         return groundEligible || airEligible || seaEligible
     }
 
-    /** How much ammo/fuel (and transport ammo/fuel) [unit] would gain by resupplying. */
+    /** How much ammo/fuel (and transport ammo/fuel) [unit] would gain by resupplying. A preview:
+     *  nothing is spent ([resupplyPlan]). */
     fun getResupplyValue(
         map: GameMap,
         unit: GameUnit,
         full: Boolean = false,
-    ): Supply {
-        if (!canResupply(map, unit)) return Supply(0, 0, 0, 0)
-        return computeResupplyValue(map, unit, full)
-    }
+    ): Supply = resupplyPlan(map, unit, full).supply
+
+    /**
+     * The resupply [unit] would get and, under the logistics policy's finite reserves, the depot
+     * reserve it would draw (`rules/LogisticsReserves`). Pure: a caller that applies
+     * [LogisticsReserves.Plan.supply] spends the reserve with [LogisticsReserves.draw], which is
+     * what keeps the Resupply order, the automatic resupply and Reinforce on one accounting.
+     *
+     * With reserves, the ordinary share -- what the formation gets with no depot at all, nothing
+     * after moving or firing -- is free, and the reserve funds the rest of the shortfall.
+     */
+    internal fun resupplyPlan(
+        map: GameMap,
+        unit: GameUnit,
+        full: Boolean = false,
+    ): LogisticsReserves.Plan =
+        when {
+            !canResupply(map, unit) -> LogisticsReserves.Plan.NONE
+            !LogisticsReserves.enabled() ->
+                LogisticsReserves.Plan(
+                    computeResupplyValue(map, unit, full, DepotSupply.supplierFor(map, unit) != null),
+                )
+            // Finite reserves: the ordinary share is free, and a depot funds the rest.
+            else -> {
+                val ordinaryAllowed = !unit.hasMoved && !unit.hasFired && permitsSupplyWithoutDepot(map, unit)
+                val base = if (ordinaryAllowed) computeResupplyValue(map, unit, full, false) else Supply(0, 0, 0, 0)
+                LogisticsReserves.planFor(map, unit, base)
+            }
+        }
 
     private fun computeResupplyValue(
         map: GameMap,
         unit: GameUnit,
         full: Boolean,
+        fromDepot: Boolean,
     ): Supply {
         // Deficits, never negative: a stock already at (or, as authored or saved, above) its
         // capacity needs nothing and is not reduced. The action is offered when ANY of the four is
@@ -95,9 +122,8 @@ object SupplyRules {
             // A city shelled into rubble stops resupplying anybody until it is repaired -- OG's
             // "unusable until Repaired", read through `Hex.isWorking`.
             val outOfSupplyTerrain = offCityBlocks && hex?.isWorking(TerrainType.CITY.value) != true
-            // Looked up ONCE: `supplierFor` walks the six neighbours, and this arithmetic asks the
-            // same question twice.
-            val fromDepot = DepotSupply.supplierFor(map, unit) != null
+            // [fromDepot] is looked up ONCE by the caller: `supplierFor` walks the six neighbours,
+            // and this arithmetic asks the same question twice.
             val fieldRefused = (adjacentEnemies > 0 || outOfSupplyTerrain) && !fromDepot
             if (full && fieldRefused) {
                 Supply(0, 0, 0, 0)
@@ -108,8 +134,13 @@ object SupplyRules {
                 // Regional supply caps the local factor by the route back to a source; the lower of
                 // the two applies, so they never multiply (`rules/RegionalSupply`). A depot is the
                 // last mile and keeps its full refill.
+                // The logistics policy adds a delivery ceiling and makes a depot lift only the local
+                // terms, never the route's share (`rules/LogisticsPolicy`); one shared calculation
+                // with the explanation in `SupplyContextRules`.
                 val terrainMod =
                     when {
+                        LogisticsPolicy.enabled() ->
+                            LogisticsPolicy.delivery(map, unit, adjacentEnemies, fromDepot) / PERCENT_DOUBLE
                         fromDepot -> 1.0
                         RegionalSupply.enabled() ->
                             minOf(localMod, RegionalSupply.access(map, unit).percent / PERCENT_DOUBLE)
@@ -211,7 +242,7 @@ object SupplyRules {
         // from an adjacent Depot after moving or firing" as a BUG it fixed, and NOKORP names those
         // restrictions for `supply_ex` mode 2 alone (`rules/DepotSupply`). The once-per-turn latch
         // still holds either way; nothing supplies the same formation twice.
-        val fromDepot = DepotSupply.supplierFor(map, unit) != null
+        val fromDepot = depotAssists(map, unit)
         val spentThisTurn = unit.hasResupplied || (!fromDepot && (unit.hasMoved || unit.hasFired))
         // "Any other value restricts units to resupply only from Depots and/or Cities/Ports."
         val permitted = !spentThisTurn && DepotSupply.permitsSupply(map, unit)

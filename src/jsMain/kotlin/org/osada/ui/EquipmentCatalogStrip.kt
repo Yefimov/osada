@@ -6,6 +6,7 @@ import org.osada.i18n.I18n
 import org.osada.model.Equipment
 import org.osada.model.EquipmentData
 import org.osada.model.GameMap
+import org.osada.model.LogisticsEquipment
 import org.osada.model.Player
 import org.osada.model.getCountryEquipmentByClass
 import org.osada.model.isAvailableIn
@@ -107,6 +108,9 @@ internal object EquipmentCatalogStrip {
                 Equipment.getCountryEquipmentByClass(groundClass, selectedEq.country, sortProperty, descending)
             transports.forEach { transportId ->
                 val transport = Equipment.getEquipment(transportId) ?: return@forEach
+                // A logistics column is a formation, never a prime mover: carried, it would turn the
+                // unit it hauls into a depot (`LogisticsEquipment.isOrganicTransportChoice`).
+                if (!LogisticsEquipment.isOrganicTransportChoice(transportId)) return@forEach
                 if (!transport.isAvailableIn(year, month)) return@forEach
                 if ((selectedEq.groundweight and transport.groundweight) == 0) return@forEach
                 val item = buildEquipmentListItem("eqTransportList", transport)

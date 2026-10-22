@@ -15,7 +15,10 @@ class ClassGlyphTest {
         assertEquals("9", ClassGlyph.tabFor(UnitClass.FLAK.value), "Flak lives under Air defence")
         assertEquals("15", ClassGlyph.tabFor(UnitClass.SUBMARINE.value), "every naval class under Naval")
         assertEquals("1", ClassGlyph.tabFor(UnitClass.INFANTRY.value))
-        assertNull(ClassGlyph.tabFor(UnitClass.GROUND_TRANSPORT.value), "transports have no tab")
+        // Since 2026-10-21 the Logistics tab is the Ground Transport class; it lists only OSADA's
+        // supply columns, never a prime mover (`UIBuilder.logisticsTabClass`).
+        assertEquals("7", ClassGlyph.tabFor(UnitClass.GROUND_TRANSPORT.value), "supply columns under Logistics")
+        assertNull(ClassGlyph.tabFor(UnitClass.AIR_TRANSPORT.value), "air transports have no tab")
     }
 
     @Test

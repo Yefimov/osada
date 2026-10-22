@@ -72,6 +72,7 @@ internal class UnitContextMenu(
                 "build_airfield",
                 "build_port",
                 "build_station",
+                "build_depot",
                 "repair",
                 "demolish",
                 "blow_rail",

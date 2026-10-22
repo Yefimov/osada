@@ -9,7 +9,6 @@ import org.osada.multiplayer.coop.CoopRecoveryPlan
 import org.osada.multiplayer.persistence.CoopCheckpointStore
 import org.osada.multiplayer.transport.RoomLobbyParticipant
 import org.osada.ui.StartMenuBuilder
-import org.osada.ui.downloadJson
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.HTMLOptionElement
@@ -103,12 +102,7 @@ internal object CoopRecoveryScreen {
         reader.readAsText(file)
     }
 
-    private fun exportCheckpoint(checkpoint: CoopCheckpoint) {
-        downloadJson(
-            "osada-coop-${checkpoint.scenarioFile}-r${checkpoint.snapshot.revision}.json",
-            JSON.parse<dynamic>(checkpoint.encode()),
-        )
-    }
+    private fun exportCheckpoint(checkpoint: CoopCheckpoint) = CoopCheckpointNotice.export(checkpoint)
 
     private fun describe(checkpoint: CoopCheckpoint): String =
         I18n.t(

@@ -3,6 +3,7 @@ package org.osada.rules
 import org.osada.MovMethod
 import org.osada.model.Cell
 import org.osada.model.GameMap
+import org.osada.model.Hex
 import org.osada.movTable
 
 /**
@@ -15,7 +16,7 @@ import org.osada.movTable
  * shading never claims a number the Supply action would not give. Two deliberate differences, both
  * about knowledge rather than rules:
  *
- * - **Only seen enemies count**, as in [RegionalSupply.knownEnemyCells]: the view must not price a
+ * - **Only seen enemies count**, as in [SupplyInterdiction.knownEnemyCells]: the view must not price a
  *   unit the player has not found.
  * - **No reading in or beside the fog of war** ([Status.FOG]). A hex next to an unseen one could
  *   have a hidden enemy alongside, and shading it as if it had none would let a player probe the
@@ -66,6 +67,7 @@ internal object HexSupply {
         internal val seenEnemies: Set<Int> = seenEnemyCells(map, side)
         internal val routeCosts: IntArray? = if (RegionalSupply.enabled()) RegionalSupply.costField(map, side) else null
         internal val footing: List<Int>? = movTable.getOrNull(MovMethod.LEG.value)
+        internal val logistics: Boolean = LogisticsPolicy.enabled()
     }
 
     fun read(
@@ -81,7 +83,7 @@ internal object HexSupply {
             hex == null || (view.footing?.getOrNull(hex.terrain) ?: 0) >= IMPASSABLE -> Reading(Status.NO_FOOTING)
             !clearView(map, row, col, view.side) -> Reading(Status.FOG)
             cell in view.seenEnemies -> Reading(Status.ENEMY)
-            depotBeside(map, pos, view.side) -> Reading(Status.SUPPLIED, SupplyContext(PERCENT, SupplySource.DEPOT))
+            depotBeside(map, pos, view.side) -> Reading(Status.SUPPLIED, depotReading(view, hex, cell))
             restricted(map, pos) -> Reading(Status.RESTRICTED)
             else -> {
                 val adjacent =
@@ -90,13 +92,56 @@ internal object HexSupply {
                             row,
                             col,
                         ).count { it.row * map.cols + it.col in view.seenEnemies }
-                val access =
-                    view.routeCosts?.let { costs ->
-                        val cost = costs[cell].takeIf { it != RegionalSupply.NO_ROUTE }
-                        RegionalSupply.Access(RegionalSupply.percentFor(cost), cost)
-                    }
-                Reading(Status.SUPPLIED, SupplyContextRules.groundContext(hex, adjacent, access))
+                val access = accessAt(view, cell)
+                val logistics =
+                    if (access != null && view.logistics) LogisticsPolicy.terms(map, hex, pos, view.side) else null
+                Reading(Status.SUPPLIED, SupplyContextRules.groundContext(hex, adjacent, access, logistics))
             }
+        }
+    }
+
+    private fun accessAt(
+        view: View,
+        cell: Int,
+    ): RegionalSupply.Access? =
+        view.routeCosts?.let { costs ->
+            val cost = costs[cell].takeIf { it != RegionalSupply.NO_ROUTE }
+            RegionalSupply.Access(RegionalSupply.percentFor(cost), cost)
+        }
+
+    /** A connected depot alongside: OG's full refill, or under the logistics policy the route's share. */
+    private fun depotReading(
+        view: View,
+        hex: Hex,
+        cell: Int,
+    ): SupplyContext {
+        val access = accessAt(view, cell)
+        val pos = hex.getPos()
+        val holder =
+            if (LogisticsReserves.enabled()) {
+                LogisticsReserves.supplierAt(
+                    view.map,
+                    pos.row,
+                    pos.col,
+                    view.side,
+                )
+            } else {
+                null
+            }
+        return if (holder != null) {
+            // Version 3: the reserve funds up to a full refill, whatever the route.
+            SupplyContext(
+                efficiencyPercent = PERCENT,
+                source = SupplySource.DEPOT,
+                regionalPercent = access?.percent,
+                regionalRouteCost = access?.routeCost,
+                deliveryCeiling = LogisticsPolicy.FACILITY_CEILING,
+                reserve = LogisticsReserves.terms(view.map, holder, view.side),
+            )
+        } else if (view.logistics && access != null) {
+            LogisticsPolicy.depotContext(access, SupplyPreparation.preparing(view.map, hex, view.side))
+        } else {
+            SupplyContext(PERCENT, SupplySource.DEPOT)
         }
     }
 
@@ -128,14 +173,18 @@ internal object HexSupply {
         pos: Cell,
         side: Int,
     ): Boolean =
-        DepotSupply.depotsEnabled() &&
-            HexGeometry.getAdjacent(pos.row, pos.col).any { next ->
-                map.map
-                    ?.getOrNull(next.row)
-                    ?.getOrNull(next.col)
-                    ?.unit
-                    ?.let { DepotSupply.serves(it, side, false) } == true
-            }
+        if (LogisticsReserves.enabled()) {
+            LogisticsReserves.supplierAt(map, pos.row, pos.col, side) != null
+        } else {
+            DepotSupply.depotsEnabled() &&
+                HexGeometry.getAdjacent(pos.row, pos.col).any { next ->
+                    map.map
+                        ?.getOrNull(next.row)
+                        ?.getOrNull(next.col)
+                        ?.unit
+                        ?.let { DepotSupply.serves(map, it, side, false) } == true
+                }
+        }
 
     /** Hexes whose ground formation is an enemy of [side] that [side] can see -- the formations
      *  [SupplyContextRules.countAdjacentEnemies] would count, less the ones still hidden. */

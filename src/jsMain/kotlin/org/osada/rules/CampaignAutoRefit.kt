@@ -122,7 +122,7 @@ internal object CampaignAutoRefit {
         resupply: Boolean,
     ): Boolean {
         val missing = if (strength) (FULL_STRENGTH - unit.strength).coerceAtLeast(0) else 0
-        val supply = unit.ammo to unit.fuel
+        val supply = Triple(unit.ammo, unit.fuel, unit.logisticsReserve)
         if (missing > 0) {
             // Experience BEFORE strength: the dilution averages the veterans present now with the
             // intake joining them.
@@ -131,7 +131,10 @@ internal object CampaignAutoRefit {
             }
             unit.strength += missing
         }
-        if (resupply) unit.refillAmmoFuel()
-        return missing > 0 || supply != (unit.ammo to unit.fuel)
+        if (resupply) {
+            unit.refillAmmoFuel()
+            LogisticsReserves.refill(unit)
+        }
+        return missing > 0 || supply != Triple(unit.ammo, unit.fuel, unit.logisticsReserve)
     }
 }

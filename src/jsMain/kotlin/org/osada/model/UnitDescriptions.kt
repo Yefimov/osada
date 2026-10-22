@@ -79,9 +79,10 @@ object UnitDescriptions {
 
     /** Exact row-level prose wins. Name-only text remains as a compatibility fallback. */
     fun get(equipment: EquipmentData): String? =
-        byId
-            ?.get(equipment.eqid)
-            ?.takeIf { it.isNotBlank() }
+        LogisticsEquipment.description(equipment.eqid)
+            ?: byId
+                ?.get(equipment.eqid)
+                ?.takeIf { it.isNotBlank() }
             ?: get(equipment.name)
 
     internal fun setForTest(

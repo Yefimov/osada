@@ -50,6 +50,11 @@ private fun Equipment.currentAllowlist(): Set<Int>? {
 }
 
 internal fun Equipment.applyAvailabilityFilter(ids: List<Int>): List<Int> {
-    val allowlist = currentAllowlist() ?: return ids
-    return ids.filter { it in allowlist }
+    // OSADA's logistics variants are not in availability.json (it lists imported ids); they are
+    // offered by their own gate -- the logistics policy and the efile they were authored for --
+    // whether or not the allowlist filter runs (`LogisticsEquipment.offered`).
+    val (variants, imported) = ids.partition { LogisticsEquipment.isVariant(it) }
+    val offered = variants.filter { LogisticsEquipment.offered(it) }
+    val allowlist = currentAllowlist() ?: return imported + offered
+    return imported.filter { it in allowlist } + offered
 }

@@ -194,6 +194,17 @@ object GameStateSerializer {
         serializeHexEngineering(obj, hex)
         if (hex.rubble) obj.asDynamic().rubble = 1
         if (hex.crater) obj.asDynamic().crater = 1
+        // The logistics policy's source preparation (`rules/SupplyPreparation`), optional keys on
+        // the same rule: a save must not let a reload skip the turn a captured source is preparing.
+        if (hex.supplyPrepPlayer >= 0) obj.asDynamic().supplyPrepPlayer = hex.supplyPrepPlayer
+        if (hex.stationHeldBySide >= 0) obj.asDynamic().stationHeldBySide = hex.stationHeldBySide
+        // A sapper-built depot and its reserve (`rules/LogisticsReserves`), on the same optional-key
+        // rule; `depotStocked` is the one-time initial stocking that must never repeat.
+        if (hex.depotPlayer >= 0) {
+            obj.asDynamic().depotPlayer = hex.depotPlayer
+            obj.asDynamic().depotReserve = hex.depotReserve
+            if (hex.depotStocked) obj.asDynamic().depotStocked = true
+        }
         return obj
     }
 
@@ -243,6 +254,7 @@ object GameStateSerializer {
         if (unit.bridgeLaying) obj.asDynamic().bridgeLaying = true
         if (unit.shotsThisTurn != 0) obj.asDynamic().shotsThisTurn = unit.shotsThisTurn
         serializeReactionBudgets(obj, unit)
+        serializeLogisticsReserve(obj, unit)
         if (unit.halfShotPending) obj.asDynamic().halfShotPending = true
         if (unit.lastingHits != 0) obj.asDynamic().lastingHits = unit.lastingHits
         if (unit.isTemporaryBorrowed) obj.asDynamic().temporaryBorrowed = true
@@ -400,6 +412,17 @@ private fun serializeSpentSupply(
     val scale = if (unit.stalinRegimeBoosted) GameUnit.STALIN_REGIME_MULTIPLIER else 1
     if (unit.fuel != (fresh?.fuel ?: 0) * scale) obj.asDynamic().fuel = unit.fuel
     if (unit.ammo != (fresh?.ammo ?: 0) * scale) obj.asDynamic().ammo = unit.ammo
+    serializeLogisticsReserve(obj, unit)
+}
+
+/** The logistics reserve a depot has drawn down (`rules/LogisticsReserves`), in the battle save and
+ *  the campaign roster alike. Optional key: absent means the full initial stock, which is every
+ *  unit that never delivered under the policy's version 3. */
+private fun serializeLogisticsReserve(
+    obj: Json,
+    unit: GameUnit,
+) {
+    if (unit.logisticsReserve >= 0) obj.asDynamic().logisticsReserve = unit.logisticsReserve
 }
 
 /** What engineers built on [hex], on the optional-key rule of [serializeHexEngineering]. */

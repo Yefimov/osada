@@ -51,6 +51,16 @@ data class SupplyContext(
     val regionalPercent: Int? = null,
     /** The route cost behind [regionalPercent]; null with the rule on means no source in reach. */
     val regionalRouteCost: Int? = null,
+    /** The logistics policy's delivery ceiling here ([LogisticsPolicy.ceiling]); null when off. */
+    val deliveryCeiling: Int? = null,
+    /** A friendly depot alongside is cut off from every source, so it gives no help (policy only). */
+    val depotCutOff: Boolean = false,
+    /** This hex is a source of the side that is still preparing ([SupplyPreparation]). */
+    val preparing: SupplyPreparation.Preparing? = null,
+    /** The finite reserve that funds this delivery ([LogisticsReserves], policy version 3). */
+    val reserve: ReserveTerms? = null,
+    /** A friendly depot alongside has nothing left, so it gives no help (policy version 3). */
+    val depotEmpty: Boolean = false,
 )
 
 /**
@@ -117,10 +127,45 @@ object SupplyContextRules {
             UnitPredicates.isSea(unit) -> SupplyContext(PERCENT, SupplySource.NAVAL)
             // The same `supplierFor` question `SupplyRules.computeResupplyValue` asks, so the
             // explanation names the source that actually produced the full refill.
-            !reinforcement && unit.getPos() != null && DepotSupply.supplierFor(map, unit) != null ->
-                SupplyContext(PERCENT, SupplySource.DEPOT)
+            !reinforcement && unit.getPos() != null && depotAssists(map, unit) ->
+                when {
+                    LogisticsReserves.enabled() -> reserveContext(map, unit)
+                    LogisticsPolicy.enabled() ->
+                        LogisticsPolicy.depotContext(
+                            RegionalSupply.access(map, unit),
+                            preparingUnder(map, unit),
+                        )
+                    else -> SupplyContext(PERCENT, SupplySource.DEPOT)
+                }
             else -> groundSupplyContext(map, unit, regional = !reinforcement && RegionalSupply.enabled())
         }
+
+    /** A depot's finite reserve alongside ([LogisticsReserves]): up to a full refill, funded by its
+     *  stock, with the stock, its connection and what this delivery would draw. */
+    private fun reserveContext(
+        map: GameMap,
+        unit: GameUnit,
+    ): SupplyContext {
+        val holder = LogisticsReserves.supplierFor(map, unit)
+        val side = unit.player?.side
+        val plan = SupplyRules.resupplyPlan(map, unit)
+        val terms =
+            if (holder != null && side != null) {
+                LogisticsReserves.terms(map, holder, side).copy(charge = plan.charge, wanted = plan.wanted)
+            } else {
+                null
+            }
+        val access = RegionalSupply.access(map, unit)
+        return SupplyContext(
+            efficiencyPercent = PERCENT,
+            source = SupplySource.DEPOT,
+            regionalPercent = access.percent,
+            regionalRouteCost = access.routeCost,
+            deliveryCeiling = LogisticsPolicy.FACILITY_CEILING,
+            preparing = preparingUnder(map, unit),
+            reserve = terms,
+        )
+    }
 
     private fun groundSupplyContext(
         map: GameMap,
@@ -130,8 +175,16 @@ object SupplyContextRules {
         val pos = unit.getPos() ?: return SupplyContext(0, SupplySource.NONE)
         // Resupply only: replacements keep their local terms (`RegionalSupply`'s scope).
         val access = if (regional) RegionalSupply.access(map, unit) else null
-        return groundContext(unit.getHex(), countAdjacentEnemies(map, unit, pos), access)
+        val logistics = if (regional) LogisticsPolicy.unitTerms(map, unit, pos) else null
+        return groundContext(unit.getHex(), countAdjacentEnemies(map, unit, pos), access, logistics)
     }
+
+    /** The existing local factor -- terrain, road or rail, ground and adjacent enemies -- in percent,
+     *  unrounded: [supplyPenaltyModifier] times 100, for the logistics policy's minimum. */
+    internal fun localPercent(
+        hex: Hex?,
+        adjacentEnemies: Int,
+    ): Double = terrainBreakdown(hex).totalPercent / adjacentEnemyDivisor(adjacentEnemies)
 
     /**
      * The ground supply terms for a formation on [hex] with [adjacentEnemies] enemies alongside and,
@@ -143,12 +196,26 @@ object SupplyContextRules {
         hex: Hex?,
         adjacentEnemies: Int,
         access: RegionalSupply.Access?,
+        logistics: LogisticsPolicy.Terms? = null,
     ): SupplyContext {
         val breakdown = terrainBreakdown(hex)
         val divisor = adjacentEnemyDivisor(adjacentEnemies)
         val local = (breakdown.totalPercent / divisor).roundToInt()
+        val efficiency =
+            when {
+                access != null && logistics != null ->
+                    LogisticsPolicy
+                        .deliveryPercent(localPercent(hex, adjacentEnemies), access.percent, logistics.ceiling, false)
+                        .roundToInt()
+                access != null -> minOf(local, access.percent)
+                else -> local
+            }
         return SupplyContext(
-            efficiencyPercent = access?.let { minOf(local, it.percent) } ?: local,
+            efficiencyPercent = efficiency,
+            deliveryCeiling = logistics?.ceiling,
+            depotCutOff = logistics?.depotCutOff == true,
+            depotEmpty = logistics?.depotEmpty == true,
+            preparing = logistics?.preparing,
             regionalPercent = access?.percent,
             regionalRouteCost = access?.routeCost,
             source = SupplySource.GROUND,

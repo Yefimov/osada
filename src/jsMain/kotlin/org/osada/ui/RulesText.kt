@@ -44,6 +44,7 @@ internal object RulesText {
             RuleKey.INITIATIVE_MODEL,
             RuleKey.SPOTTING_MEMORY,
             RuleKey.GROUND_AUTO_SUPPLY,
+            RuleKey.LOGISTICS_POLICY,
         )
 
     /**

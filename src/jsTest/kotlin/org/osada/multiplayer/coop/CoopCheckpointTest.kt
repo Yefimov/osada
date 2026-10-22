@@ -3,9 +3,12 @@ package org.osada.multiplayer.coop
 import org.osada.GameStateSerializer
 import org.osada.multiplayer.model.MatchStatus
 import org.osada.multiplayer.model.MultiplayerRuntimeState
+import org.osada.multiplayer.persistence.CoopCheckpointStore
 import org.osada.multiplayer.sync.CanonicalStateHasher
 import org.osada.multiplayer.sync.MultiplayerSnapshot
 import org.osada.multiplayer.sync.MultiplayerSnapshotValidator
+import org.osada.save.SaveStatus
+import org.osada.storage.BrowserStorage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -65,6 +68,40 @@ class CoopCheckpointTest {
 
     private fun hash(snapshot: MultiplayerSnapshot): MultiplayerSnapshot =
         snapshot.copy(stateHash = CanonicalStateHasher().hash(snapshot))
+
+    @Test
+    fun aRefusedCheckpointWriteIsReportedOnceAndStaysExportableFromMemory() {
+        val reasons = mutableListOf<String>()
+        try {
+            BrowserStorage.simulateDeniedForTests(true)
+            CoopCheckpointStore.beginSession()
+            CoopCheckpointStore.onDurabilityLost = { reasons += it }
+            val original = snapshot()
+            CoopCheckpointStore.save(original)
+            CoopCheckpointStore.save(original)
+            assertEquals(listOf(SaveStatus.SESSION_ONLY), reasons)
+            assertTrue(CoopCheckpointStore.heldInMemoryOnly)
+            assertEquals(original.revision, CoopCheckpointStore.latest()?.snapshot?.revision)
+            CoopCheckpointStore.beginSession()
+            assertFalse(CoopCheckpointStore.heldInMemoryOnly)
+        } finally {
+            CoopCheckpointStore.onDurabilityLost = null
+            BrowserStorage.simulateDeniedForTests(false)
+            CoopCheckpointStore.beginSession()
+        }
+    }
+
+    /** A refused campaign transition is shared state: it survives a checkpoint and ends with the mission. */
+    @Test
+    fun aBlockedCampaignTransitionTravelsWithTheStateUntilTheNextMission() {
+        val state = CoopStateJson.decode(requireNotNull(snapshot().multiplayerState.coopJson))
+        assertNull(state.campaignBlocked)
+        state.campaignBlocked = "42"
+        val restored = CoopStateJson.decode(CoopStateJson.encode(state))
+        assertEquals("42", restored.campaignBlocked)
+        restored.beginNextMission("bn9s01.xml")
+        assertNull(restored.campaignBlocked)
+    }
 
     @Test
     fun exportRemovesConnectionIdentitiesAndRebindPreservesProgress() {

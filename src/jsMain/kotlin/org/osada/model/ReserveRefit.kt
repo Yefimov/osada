@@ -2,6 +2,7 @@ package org.osada.model
 
 import org.osada.rules.CostCalculator
 import org.osada.rules.GreenReplacements
+import org.osada.rules.LogisticsReserves
 
 /**
  * Refitting units in the reserve tray between battles — the paid replacement for the free
@@ -123,7 +124,11 @@ internal object ReserveRefit {
             unit.strength += affordablePoints
             player.prestige -= spent
         }
-        if (wanted.needsSupply) unit.refillAmmoFuel()
+        if (wanted.needsSupply) {
+            unit.refillAmmoFuel()
+            // A depot's logistics reserve is restored with its ammunition and fuel.
+            LogisticsReserves.refill(unit)
+        }
         return Quote(affordablePoints, spent, wanted.needsSupply)
     }
 
@@ -161,6 +166,6 @@ internal object ReserveRefit {
                 val trData = tr.unitData()
                 tr.ammo < trData.ammo || tr.fuel < trData.fuel
             } ?: false
-        return unit.ammo < data.ammo || unit.fuel < data.fuel || transportShort
+        return unit.ammo < data.ammo || unit.fuel < data.fuel || transportShort || LogisticsReserves.isShort(unit)
     }
 }

@@ -283,4 +283,7 @@ private fun restoreSupply(
     }
     (savedUnit.fuel as? Int)?.let { unit.fuel = it }
     (savedUnit.ammo as? Int)?.let { unit.ammo = it }
+    // A depot's logistics reserve crosses into the next battle as it ended the last, like its
+    // ammunition; the between-battle refit restores both (`rules/LogisticsReserves.refill`).
+    (savedUnit.logisticsReserve as? Int)?.let { unit.logisticsReserve = it }
 }

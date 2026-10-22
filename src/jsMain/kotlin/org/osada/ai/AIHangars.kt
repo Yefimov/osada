@@ -32,13 +32,14 @@ import org.osada.rules.unitUsesFuel
  * already within reach. Uses the same rule objects as the player's chips, so every limit
  * (`ground_carrier` bits, capacity, landed-this-turn, terrain) holds for the AI too.
  *
- * **Not in a multiplayer room yet**, for the same reason the player's chips are hidden there
- * (`docs/multiplayer/pending-features.md`).
+ * **In a room only the authority runs it** (2026-10-21): the host plays the AI, and like the AI's
+ * own purchases and deployments ([AI.purchaseAndDeployPhase]) these change the host's game, which
+ * every peer then receives in the snapshot. A guest never runs it.
  */
 internal object AIHangars {
     private const val WORN_STRENGTH = 5
 
-    fun enabled(): Boolean = CarrierHangars.active() && !OsadaMultiplayer.active
+    fun enabled(): Boolean = CarrierHangars.active() && OsadaMultiplayer.isAuthority()
 
     /** Puts [player]'s still-undeployed reserve aircraft into friendly hangars with room. */
     fun stowUndeployedAircraft(

@@ -2,8 +2,10 @@ package org.osada.rules
 
 import org.osada.model.ATTR_EX_MASK_SUPPLY_UNIT
 import org.osada.model.EfileConfig
+import org.osada.model.EquipmentData
 import org.osada.model.GameMap
 import org.osada.model.GameUnit
+import org.osada.model.LogisticsEquipment
 
 /**
  * OG's **Depot supply** — `supply_ex`, and the `Supply Unit` equipment special that marks a mobile
@@ -42,6 +44,10 @@ import org.osada.model.GameUnit
  * sets `supply_ex` and 0 of 56,970 shipped records carry `Supply Unit`, so in shipped content this
  * means exactly the eight authored KAISER depots (mobile `Zárt Kocsi` wagons) and nothing else;
  * the restricted modes ([enabled]) still need an efile that asks for them.
+ *
+ * **Under OSADA's logistics policy** (`rules/LogisticsPolicy`, schema 25, OSADA Default) a Depot
+ * serves only while it has a route to an operational source of its side, and then lifts the local
+ * terms but not the recipient's regional share. Author's Vision runs the OG Depot described here.
  *
  * ### Both of OG's two ways to BE a Depot are now read
  *
@@ -124,9 +130,7 @@ object DepotSupply {
         // The SCENARIO designation, recovered 2026-08-29 (`GameUnit.isScenarioDepot`): the designer
         // saying "this placed formation is a depot", which is how OG made depots before the 2024
         // special existed. Eight shipped scenarios use it; `Supply Unit` is used by none.
-        val own =
-            unit.isScenarioDepot ||
-                unit.unitData(true).attrEx and ATTR_EX_MASK_SUPPLY_UNIT != 0
+        val own = unit.isScenarioDepot || isDepotRecord(unit.eqid, unit.unitData(true))
         val carried =
             unit.transport
                 ?.unitData()
@@ -163,11 +167,12 @@ object DepotSupply {
                     ?.getOrNull(cell.row)
                     ?.getOrNull(cell.col)
                     ?.unit
-                    ?.takeIf { serves(it, side, recipientIsDepot) }
+                    ?.takeIf { serves(map, it, side, recipientIsDepot) }
             }
     }
 
     internal fun serves(
+        map: GameMap,
         depot: GameUnit,
         side: Int,
         recipientIsDepot: Boolean,
@@ -180,7 +185,8 @@ object DepotSupply {
         // "So if no ammo, cannot resupply units in that turn." A depot that already PAID this turn
         // keeps serving at zero: the cost is one ammo for the turn, not a balance it must hold.
         val canPay = !depotSpendsAmmo() || depot.depotPaidThisTurn || depot.getAmmo() >= DEPOT_AMMO_COST
-        return isFriendlyDepot && idleEnough && canPay
+        // The OSADA logistics policy decides last -- it may be a route search ([policyAllows]).
+        return isFriendlyDepot && idleEnough && canPay && policyAllows(map, depot)
     }
 
     /**
@@ -199,7 +205,7 @@ object DepotSupply {
     ): Boolean =
         !enabled() ||
             UnitPredicates.isAir(unit) ||
-            supplierFor(map, unit) != null ||
+            depotAssists(map, unit) ||
             (citiesSupply() && SupplyFacilities.inOrBesideCityOrPort(map, unit))
 
     /**
@@ -221,3 +227,52 @@ object DepotSupply {
         }
     }
 }
+
+/** Whether the record [data] (equipment [eqid]) is itself a depot: `Supply Unit`, or -- under
+ *  OSADA's logistics policy only -- an imported dedicated supply record from the reviewed list
+ *  (`LogisticsEquipment.isPolicyDepot`), which Author's Vision never sees. */
+internal fun isDepotRecord(
+    eqid: Int,
+    data: EquipmentData,
+): Boolean = data.attrEx and ATTR_EX_MASK_SUPPLY_UNIT != 0 || LogisticsEquipment.isPolicyDepot(eqid)
+
+/**
+ * Whether a depot alongside lifts the moved/fired bar and the field terms for [unit]: OG's
+ * [DepotSupply.supplierFor], or under the logistics policy's finite reserves a depot -- formation or
+ * built -- with stock left (`LogisticsReserves.supplierFor`).
+ */
+internal fun depotAssists(
+    map: GameMap,
+    unit: GameUnit,
+): Boolean =
+    if (LogisticsReserves.enabled()) {
+        LogisticsReserves.supplierFor(map, unit) != null
+    } else {
+        DepotSupply.supplierFor(map, unit) != null
+    }
+
+/** [DepotSupply.permitsSupply] with every depot left out: in or beside a city or port where the
+ *  efile's restricting `supply_ex` allows that. The ordinary half of a reserve-funded delivery. */
+internal fun permitsSupplyWithoutDepot(
+    map: GameMap,
+    unit: GameUnit,
+): Boolean =
+    !DepotSupply.enabled() ||
+        UnitPredicates.isAir(unit) ||
+        (DepotSupply.citiesSupply() && SupplyFacilities.inOrBesideCityOrPort(map, unit))
+
+/**
+ * The OSADA logistics policy's say on [depot]: a depot cut off from every operational source of its
+ * side gives no special help (`rules/LogisticsPolicy`); from version 3 the reserve decides instead --
+ * a depot with stock helps, connected or not, and an empty one helps nobody
+ * (`rules/LogisticsReserves`).
+ */
+private fun policyAllows(
+    map: GameMap,
+    depot: GameUnit,
+): Boolean =
+    when {
+        !LogisticsPolicy.enabled() -> true
+        LogisticsReserves.enabled() -> LogisticsReserves.reserve(depot) > 0
+        else -> LogisticsPolicy.depotConnected(map, depot)
+    }

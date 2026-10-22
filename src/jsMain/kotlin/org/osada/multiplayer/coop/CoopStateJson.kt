@@ -77,6 +77,7 @@ object CoopStateJson {
                     value["retiredCommanders"] = state.retiredCommanders.map(::encodeCommander).toTypedArray()
                 }
                 state.briefing?.let { value["briefing"] = CoopBriefingJson.encode(it) }
+                state.campaignBlocked?.let { value["campaignBlocked"] = it }
                 if (!state.economy.isEmpty) value["economy"] = CoopEconomyJson.encode(state.economy)
             },
         )
@@ -116,6 +117,7 @@ object CoopStateJson {
         decodeLedger(value.ledger, state.ledger)
         state.briefing = CoopBriefingJson.decodeOptional(value.briefing, (commanders + retired).map { it.id })
         state.economy = CoopEconomyJson.decode(value.economy)
+        state.campaignBlocked = value.campaignBlocked as? String
         return state
     }
 

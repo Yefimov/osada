@@ -147,8 +147,36 @@ package org.osada.rules.ruleset
  * Vision keeps craters off (`RulesetResolver.OSADA_ONLY`). A stored save keeps the values it
  * resolved; a pre-24 block that lacks either key falls back to the old off rather than to the new
  * default ([RulesetDefaults.forSchema]).
+ *
+ * 25 (2026-10-21) added [RuleKey.LOGISTICS_POLICY], the versioned OSADA logistics policy that sits
+ * on top of regional supply: road/field delivery ceilings, depots that help only while connected,
+ * and a preparation turn for a captured source (`rules/LogisticsPolicy`). On in OSADA Default, off
+ * in Author's Vision; a pre-25 block that lacks the key reads it as off, so an older save keeps the
+ * supply it resolved ([RulesetDefaults.forSchema]).
+ *
+ * 26 (2026-10-21) moved OSADA Default to logistics policy VERSION 2, which adds the distance
+ * gradient of enemy interdiction on the regional route. A save keeps the version it resolved; a
+ * schema-25 block that lacks the key reads it as version 1.
+ *
+ * 27 (2026-10-21) moved OSADA Default to logistics policy VERSION 3: finite depot reserves and the
+ * sapper-built supply depot (`rules/LogisticsReserves`). A save keeps the version it resolved; a
+ * schema-26 block that lacks the key reads it as version 2.
  */
-const val RULESET_SCHEMA_VERSION = 24
+const val RULESET_SCHEMA_VERSION = 27
+
+/** The [RuleKey.LOGISTICS_POLICY] versions (`rules/LogisticsPolicy`). */
+object LogisticsPolicyVersions {
+    /** Ceilings, connected depots, source preparation (2026-10-21). */
+    const val TRIAL_ONE = 1
+
+    /** Trial 1 plus the distance gradient of enemy interdiction (2026-10-21, schema 26). */
+    const val INTERDICTION_GRADIENT = 2
+
+    /** Version 2 plus finite depot reserves and the sapper-built depot (2026-10-21, schema 27). */
+    const val FINITE_RESERVES = 3
+
+    const val LATEST = FINITE_RESERVES
+}
 
 /** Serialized keys understood historically but no longer configurable or gameplay-relevant. */
 internal val RETIRED_RULE_KEYS: Set<String> =
@@ -586,6 +614,35 @@ enum class RuleKey(
     REGIONAL_SUPPLY("regional_supply", null, 0, 1),
 
     /**
+     * **The OSADA logistics policy** -- the owner's first supply trial (2026-10-21; research
+     * `build/reports/supply-economy-2026-10-17/recommendations.md`). **Schema 25.** The value is the
+     * policy VERSION, not a plain switch: 0 = none (supply exactly as before), 1 = trial 1. A save
+     * keeps the version it resolved, so a later trial 2 cannot silently re-price an old battle.
+     *
+     * Trial 1, on top of [REGIONAL_SUPPLY] (inert without it, [RULE_REQUIRES]):
+     * - a delivery ceiling: 100% on an operational supply facility, 85% in the field on a road or
+     *   railway, 70% in the field off them -- the lowest of local, regional and ceiling applies;
+     * - a depot helps only while it is connected to an operational source, and then lifts the
+     *   field ceiling (and the moved/fired bar) for its neighbours, never the route's own limit;
+     * - a captured source, or an unowned station taken by occupation, works from the start of the
+     *   capturing player's next turn.
+     *
+     * **Version 2 (schema 26, owner 2026-10-21)** adds the enemy-interdiction gradient on the
+     * regional route: a known enemy closes its own hex and surcharges entry into hexes at distance
+     * 1 / 2 / 3 by 4 / 2 / 1, summed over enemies and capped at 8 per hex (`RegionalSupply`).
+     * Version 1 keeps the adjacent-only +4 aura it shipped with.
+     *
+     * **Version 3 (schema 27, owner 2026-10-21)** gives depots and supply columns a finite shared
+     * reserve, replenished once per own turn from an operational source, and adds the sapper-built
+     * supply depot (`rules/LogisticsReserves`). A reserve-funded delivery no longer needs the depot
+     * to be connected; an empty depot gives no help.
+     *
+     * Trial values, not tuned balance. OSADA Default runs the latest version, Author's Vision none
+     * (`RulesetResolver.OSADA_ONLY`). Call site: `rules/LogisticsPolicy`.
+     */
+    LOGISTICS_POLICY("logistics_policy", null, 0, LogisticsPolicyVersions.LATEST),
+
+    /**
      * **Cutting railway lines — OSADA's rule, not an Open General one.** 0 = off, 1 = on. Schema 17.
      *
      * A demolition unit standing on track can tear up the line, and a barrage that lands on one
@@ -705,7 +762,13 @@ enum class RuleKey(
  * turning barrage back on needs no second visit to this window. The Rules window greys the row and
  * the editor disables the control ([org.osada.ui.RulesText.inert]).
  */
-internal val RULE_REQUIRES: Map<RuleKey, RuleKey> = mapOf(RuleKey.CRATERS to RuleKey.BARRAGE)
+internal val RULE_REQUIRES: Map<RuleKey, RuleKey> =
+    mapOf(
+        RuleKey.CRATERS to RuleKey.BARRAGE,
+        // The policy's ceilings, depot connection and source readiness are all terms of the
+        // regional route (`rules/LogisticsPolicy`); without it there is no route to apply them to.
+        RuleKey.LOGISTICS_POLICY to RuleKey.REGIONAL_SUPPLY,
+    )
 
 /** A rule held at [value] while [trigger] is at [whenValue] ([RULE_FORCED]). */
 internal data class ForcedRule(
@@ -956,6 +1019,10 @@ object RulesetDefaults {
             // depots behind it. Author's Vision does not inherit it (`RulesetResolver.OSADA_ONLY`),
             // and a save keeps the value it resolved.
             RuleKey.REGIONAL_SUPPLY to 1,
+            // Schema 25: the logistics policy's VERSION (owner, 2026-10-21; trial 1). OSADA's own
+            // rule, so Author's Vision leaves it off (`RulesetResolver.OSADA_ONLY`), and a block
+            // written before schema 25 reads it as 0 ([forSchema]).
+            RuleKey.LOGISTICS_POLICY to LogisticsPolicyVersions.LATEST,
             // The second one (schema 17). On since 2026-10-16 (owner): stations feed regional supply,
             // so a railway is worth cutting. OSADA's own rule: Author's Vision leaves it off
             // (`RulesetResolver.OSADA_ONLY`).
@@ -983,6 +1050,15 @@ object RulesetDefaults {
     /** Defaults that changed at [BARRAGE_DEFAULT_ON_SCHEMA]: the values a block written before it ran. */
     private val BEFORE_SCHEMA_24: Map<RuleKey, Int> = mapOf(RuleKey.BARRAGE to 0, RuleKey.CRATERS to 0)
 
+    /** The schema that added the logistics policy, ON in OSADA Default from its first day. */
+    private const val LOGISTICS_POLICY_SCHEMA = 25
+
+    /** The schema whose OSADA Default moved the policy to version 2 (interdiction gradient). */
+    private const val LOGISTICS_GRADIENT_SCHEMA = 26
+
+    /** The schema whose OSADA Default moved the policy to version 3 (finite reserves). */
+    private const val LOGISTICS_RESERVES_SCHEMA = 27
+
     /**
      * The value a stored block written at [schemaVersion] meant by leaving [rule] out. Saves carry
      * every key, so this matters only for a block older than the key itself -- which must not gain
@@ -991,5 +1067,15 @@ object RulesetDefaults {
     fun forSchema(
         rule: RuleKey,
         schemaVersion: Int,
-    ): Int = (if (schemaVersion < BARRAGE_DEFAULT_ON_SCHEMA) BEFORE_SCHEMA_24[rule] else null) ?: OSADA.getValue(rule)
+    ): Int =
+        when {
+            // Born on in OSADA Default, so "absent" in an older block can only mean "not yet a rule".
+            rule == RuleKey.LOGISTICS_POLICY && schemaVersion < LOGISTICS_POLICY_SCHEMA -> 0
+            rule == RuleKey.LOGISTICS_POLICY && schemaVersion < LOGISTICS_GRADIENT_SCHEMA ->
+                LogisticsPolicyVersions.TRIAL_ONE
+            rule == RuleKey.LOGISTICS_POLICY && schemaVersion < LOGISTICS_RESERVES_SCHEMA ->
+                LogisticsPolicyVersions.INTERDICTION_GRADIENT
+            schemaVersion < BARRAGE_DEFAULT_ON_SCHEMA -> BEFORE_SCHEMA_24[rule] ?: OSADA.getValue(rule)
+            else -> OSADA.getValue(rule)
+        }
 }

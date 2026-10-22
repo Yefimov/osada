@@ -61,7 +61,21 @@ class LobbyModel(
     val sides: List<MultiplayerSideChoice> = emptyList(),
     val selectedPlayerId: Int = 0,
     val onSideSelected: (Int) -> Unit = {},
+    /** Why Start cannot be pressed yet ([LobbyBlockers]); null when nothing is missing. */
+    val startBlocker: String? = null,
+    /** Why this player's Ready is disabled; null when it is not. */
+    val readyBlocker: String? = null,
 )
+
+/** The room link as the header pill says it (UX-5); never a decoration that implies a healthy link. */
+enum class LinkStatus {
+    IDLE,
+    CONNECTING,
+    CONNECTED,
+    RECONNECTING,
+    CLOSED,
+    UNAVAILABLE,
+}
 
 /**
  * All DOM for the multiplayer screens.
@@ -73,6 +87,10 @@ object MultiplayerScreen {
     private const val ROOT_ID = "smMultiplayerLocal"
     private const val STATUS_ID = "multiplayerNetworkStatus"
     private const val ROOM_CODE_LENGTH = 6
+    private const val LINK_ID = "osadaMpLink"
+
+    /** The transport's state, read whenever a header is drawn; set by the multiplayer client. */
+    var linkStatus: () -> LinkStatus = { LinkStatus.IDLE }
 
     fun showHub(model: HubModel) {
         makeHidden("smMain")
@@ -100,9 +118,9 @@ object MultiplayerScreen {
 
         val choices = panel("osada-mp-choices")
         body.appendChild(choices)
-        choices.appendChild(createCard(model, nameInput))
+        // UX-1: two actions, Host and Join; the mode is chosen inside Host. Resume follows them.
+        choices.appendChild(hostCard(model, nameInput))
         choices.appendChild(joinCard(model, nameInput))
-        choices.appendChild(coopCard(model, nameInput))
         CoopRecoveryScreen.appendPicker(body, { nameInput.value }, model.onlineAvailable, model.onRestore)
 
         val footer = panel("osada-mp-footer")
@@ -123,6 +141,7 @@ object MultiplayerScreen {
             I18n.t("multiplayer.online.eyebrow"),
             I18n.t("multiplayer.lobby.title"),
             I18n.t("multiplayer.lobby.description"),
+            compact = true,
         )
 
         val body = panel("osada-mp-body osada-mp-body--lobby")
@@ -188,40 +207,54 @@ object MultiplayerScreen {
             textContent = I18n.t("multiplayer.online.unavailable")
         }
 
-    private fun createCard(
+    /**
+     * Hosting, with the room's mode chosen inside it: the 2-4 player cooperative commanders
+     * (`docs/multiplayer/cooperative-commanders.md`) first, then the ordinary two-player room.
+     */
+    private fun hostCard(
         model: HubModel,
         nameInput: HTMLInputElement,
     ): HTMLDivElement {
         val card = panel("osada-mp-card osada-mp-action-card osada-mp-action-card--host")
         card.appendChild(stepBadge("01", I18n.t("multiplayer.host.label")))
-        card.appendChild(cardHeading(I18n.t("multiplayer.create.title"), I18n.t("multiplayer.create.help")))
-        val create = button(I18n.t("multiplayer.create.label"), primary = true)
-        create.disabled = !model.onlineAvailable
-        create.onclick = { model.onCreate(nameInput.value) }
-        card.appendChild(create)
+        card.appendChild(cardHeading(I18n.t("multiplayer.host.title"), I18n.t("multiplayer.host.help")))
+        card.appendChild(
+            modeOption(
+                "osada-mp-mode--coop",
+                "multiplayer.coop.create",
+                model.onlineAvailable,
+            ) { model.onCreateCoop(nameInput.value) },
+        )
+        card.appendChild(
+            modeOption("osada-mp-mode--shared", "multiplayer.create", model.onlineAvailable) {
+                model.onCreate(nameInput.value)
+            },
+        )
         return card
     }
 
-    /** The 2-4 player cooperative-commanders room (`docs/multiplayer/cooperative-commanders.md`). */
-    private fun coopCard(
-        model: HubModel,
-        nameInput: HTMLInputElement,
+    /** One way to host: its title with the player count, what it is, and the button that opens it. */
+    private fun modeOption(
+        modeClass: String,
+        keyPrefix: String,
+        enabled: Boolean,
+        onCreate: () -> Unit,
     ): HTMLDivElement {
-        val card = panel("osada-mp-card osada-mp-action-card osada-mp-action-card--host osada-mp-action-card--coop")
-        card.appendChild(stepBadge("03", I18n.t("multiplayer.coop.step.label")))
-        card.appendChild(cardHeading(I18n.t("multiplayer.coop.create.title"), I18n.t("multiplayer.coop.create.help")))
-        val create = button(I18n.t("multiplayer.coop.create.label"), primary = true)
-        create.disabled = !model.onlineAvailable
-        create.onclick = { model.onCreateCoop(nameInput.value) }
-        card.appendChild(create)
-        return card
+        val option = panel("osada-mp-mode $modeClass")
+        option.appendChild(text(I18n.t("$keyPrefix.title")).apply { className = "osada-mp-mode-title" })
+        option.appendChild(text(I18n.t("$keyPrefix.help")).apply { className = "osada-mp-mode-help" })
+        val create = button(I18n.t("$keyPrefix.label"), primary = true)
+        create.disabled = !enabled
+        create.onclick = { onCreate() }
+        option.appendChild(create)
+        return option
     }
 
     private fun joinCard(
         model: HubModel,
         nameInput: HTMLInputElement,
     ): HTMLDivElement {
-        val codeInput = input(I18n.t("multiplayer.room_code.label"), "")
+        val codeInput = input(I18n.t("multiplayer.room_code.label"), RoomInvitation.takePendingCode().orEmpty())
         codeInput.id = "mpLocalCode"
         codeInput.maxLength = ROOM_CODE_LENGTH
         codeInput.classList.add("osada-mp-input--code")
@@ -245,6 +278,7 @@ object MultiplayerScreen {
         room.appendChild(
             text(I18n.t("multiplayer.online.room_code.help")).apply { className = "osada-mp-room-help" },
         )
+        RoomInvitation.actions(model.roomCode)?.let(room::appendChild)
         return room
     }
 
@@ -407,6 +441,7 @@ object MultiplayerScreen {
 
     private fun lobbyFooter(model: LobbyModel): HTMLDivElement {
         val footer = panel("osada-mp-footer")
+        blockerLine(model.startBlocker, model.readyBlocker)?.let(footer::appendChild)
         val ready =
             button(
                 I18n.t(if (model.selfReady) "multiplayer.ready.cancel.label" else "multiplayer.ready.label"),
@@ -441,13 +476,15 @@ object MultiplayerScreen {
         return root
     }
 
+    /** [compact] is the lobbies' shorter header (UX-2), which leaves the first screenful to the room. */
     internal fun appendHeader(
         root: HTMLDivElement,
         eyebrow: String,
         heading: String,
         description: String,
+        compact: Boolean = false,
     ) {
-        val header = panel("osada-mp-header")
+        val header = panel("osada-mp-header" + if (compact) " osada-mp-header--compact" else "")
         val copy = panel("osada-mp-header-copy")
         copy.appendChild(text(eyebrow).apply { className = "osada-mp-eyebrow" })
         copy.appendChild(
@@ -458,15 +495,37 @@ object MultiplayerScreen {
         )
         copy.appendChild(text(description).apply { className = "osada-mp-subtitle" })
         header.appendChild(copy)
-        header.appendChild(
-            panel("osada-mp-signal").apply {
-                appendChild(panel("osada-mp-signal-ring"))
-                appendChild(
-                    text(I18n.t("multiplayer.link.label")).apply { className = "osada-mp-signal-label" },
-                )
-            },
-        )
+        header.appendChild(panel("osada-mp-link").apply { id = LINK_ID })
         root.appendChild(header)
+        refreshLinkStatus()
+    }
+
+    /** Repaints the header pill from [linkStatus]; text accompanies the colour. */
+    fun refreshLinkStatus() {
+        val pill = document.getElementById(LINK_ID) as? HTMLElement ?: return
+        val status = linkStatus()
+        val name = status.name.lowercase()
+        pill.className = "osada-mp-link osada-mp-link--$name"
+        pill.setAttribute("role", "status")
+        pill.innerHTML = ""
+        pill.appendChild(panel("osada-mp-link-dot").apply { setAttribute("aria-hidden", "true") })
+        pill.appendChild(text(I18n.t("multiplayer.link.state.$name")).apply { className = "osada-mp-link-label" })
+    }
+
+    /**
+     * The sentence beside the footer's buttons: what this player's Ready needs first, otherwise
+     * what the room's Start is waiting for -- shown to guests too, so nobody wonders why the match
+     * does not begin. Start itself stays the host's.
+     */
+    internal fun blockerLine(
+        startBlocker: String?,
+        readyBlocker: String?,
+    ): HTMLDivElement? {
+        val line = readyBlocker ?: startBlocker ?: return null
+        return text(line).apply {
+            className = "osada-mp-blocker"
+            setAttribute("role", "status")
+        }
     }
 
     internal fun text(value: String) = (document.createElement("div") as HTMLDivElement).apply { textContent = value }

@@ -6,4 +6,7 @@ object SapperWorks {
     const val FORTIFICATION = 2
     const val PORT = 4
     const val STATION = 8
+
+    /** A field supply depot (`rules/LogisticsReserves`); drawn while the hex still has one. */
+    const val DEPOT = 16
 }

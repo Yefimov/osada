@@ -1,7 +1,5 @@
 package org.osada.rules
 
-import org.osada.multiplayer.client.OsadaMultiplayer
-
 /**
  * The hangar chips of the unit strip ([UnitActionAvailability]).
  *
@@ -13,8 +11,8 @@ import org.osada.multiplayer.client.OsadaMultiplayer
  *  - **Take cover** / **Garrison**, the same pair for land formations and fortifications.
  *  - **Aboard** on any other container that carries somebody (a ship with an authored passenger).
  *
- * **Not offered in a multiplayer room yet** -- the host has no hangar commands, so a local launch
- * would desynchronise the game (`docs/multiplayer/pending-features.md`).
+ * In a room each of these becomes a host order (`multiplayer/command/HangarOrder`, 2026-10-21);
+ * the host checks it against these same predicates (`HangarCommandRules`).
  */
 internal object HangarActions {
     fun land(context: UnitActionContext): ActionAvailability {
@@ -93,5 +91,5 @@ internal object HangarActions {
         return ActionAvailability(UnitActionId.ABOARD, true, reasons.isEmpty(), reasons, listOf(occupancy))
     }
 
-    private fun offered(): Boolean = CarrierHangars.active() && !OsadaMultiplayer.active
+    private fun offered(): Boolean = CarrierHangars.active()
 }

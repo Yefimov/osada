@@ -1,6 +1,8 @@
 package org.osada.rules
 
+import org.osada.model.LogisticsEquipment
 import org.osada.model.Player
+import org.osada.model.sourceOf
 
 /**
  * Open General's **Fronts and Factions**, as the scenario actually stores them: a per-player
@@ -79,6 +81,10 @@ object ScenarioPurchaseList {
         eqid: Int,
     ): Boolean {
         val list = player?.purchaseList ?: return true
-        return eqid <= 0 || eqid in list
+        // An OSADA logistics variant is not an OG code and can never be named in a `.buy4`; it is
+        // admitted exactly when the author admitted the transport it is built from, so a list that
+        // closes off that wagon or lorry closes off its supply column too (`LogisticsEquipment`).
+        val listed = LogisticsEquipment.sourceOf(eqid) ?: eqid
+        return eqid <= 0 || listed in list
     }
 }

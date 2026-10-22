@@ -63,6 +63,12 @@ private fun restoreHexDamage(
     hex.blownRail = hexData.blownRail as? Int ?: 0
     hex.rubble = (hexData.rubble as? Int ?: 0) != 0
     hex.crater = (hexData.crater as? Int ?: 0) != 0
+    // Absent before 2026-10-21, and under every ruleset without the logistics policy: nothing pending.
+    hex.supplyPrepPlayer = hexData.supplyPrepPlayer as? Int ?: -1
+    hex.stationHeldBySide = hexData.stationHeldBySide as? Int ?: -1
+    hex.depotPlayer = hexData.depotPlayer as? Int ?: -1
+    hex.depotReserve = hexData.depotReserve as? Int ?: 0
+    hex.depotStocked = hexData.depotStocked as? Boolean ?: false
 }
 
 /**

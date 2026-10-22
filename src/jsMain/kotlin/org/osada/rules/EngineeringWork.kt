@@ -118,6 +118,21 @@ internal enum class EngineeringWork(
      * the mask so Repair relays exactly the track that was there.
      */
     BLOW_RAIL(cost = 0, turns = 0, demolition = true),
+
+    /**
+     * A field supply depot -- **OSADA's own job, under the logistics policy's version 3 only**
+     * (`rules/LogisticsReserves`, owner 2026-10-21). OG has no such work.
+     *
+     * A distribution and storage point on a road or railway hex, never a supply source: it is
+     * finished EMPTY, gets its one-time stock once a usable road route joins it to an operational
+     * friendly source, and afterwards fills and empties like any depot. Through the ordinary Build
+     * and Repair permissions -- sapper, the scenario's Build switch, the start rule -- and the
+     * ordinary countdown. No `build_cost` / `build_turn` column names it, so [cost] and [turns]
+     * always apply: 24 prestige (two of OG's fortifications) and 2 turns -- a PROVISIONAL balance
+     * choice for a 120 RP immobile depot that needs a road to a working source before it holds
+     * anything, not an established one (`docs/design/regional-supply.md`).
+     */
+    DEPOT(cost = 24, turns = 2, demolition = false),
     ;
 
     /**
@@ -128,6 +143,7 @@ internal enum class EngineeringWork(
      * [grid] is only consulted for [PORT], which is the one job whose condition is about the
      * NEIGHBOURS of the hex rather than the hex itself.
      */
+    @Suppress("CyclomaticComplexMethod") // one flat branch per job; OSADA's depot is the eleventh
     fun possibleOn(
         hex: Hex,
         grid: Array<Array<Hex>>?,
@@ -159,6 +175,7 @@ internal enum class EngineeringWork(
             // Track to cut. Nothing else is asked: a station, a city or a bridge on the same hex
             // changes what ELSE could be blown here, not whether these rails can be.
             BLOW_RAIL -> railCuttableNow(hex)
+            DEPOT -> LogisticsReserves.depotSite(hex)
             // Only a feature can be razed: clear ground is already clear, and water is not
             // terrain a demolition charge removes. WHICH features is the efile's decision, not
             // ours -- see [razeableTerrain].
@@ -187,7 +204,7 @@ internal enum class EngineeringWork(
                 PORT -> 2
                 FORTIFICATION -> 3
                 STATION -> 4
-                REPAIR, BLOW_BRIDGE, RAZE, BLOW_RAIL -> null
+                REPAIR, BLOW_BRIDGE, RAZE, BLOW_RAIL, DEPOT -> null
             }
 
     /**
@@ -266,7 +283,8 @@ internal enum class EngineeringWork(
                 // in neither list because OG cannot touch track at all. An efile therefore has
                 // no bit to withhold this with, and inventing one would let a key that means
                 // nothing today silently forbid it tomorrow.
-                REPAIR, BLOW_RAIL -> null
+                // OSADA's depot is in neither of OG's masks, for the same reason.
+                REPAIR, BLOW_RAIL, DEPOT -> null
             }
 
     /**
@@ -303,10 +321,11 @@ internal enum class EngineeringWork(
         fun railCuttableNow(hex: Hex): Boolean = RailDemolition.enabled() && hex.rail > 0
 
         /** Whether a demolition has anything to do here: a feature to remove, or open ground that
-         *  is not already blown ([Engineering.razeFeature]). */
+         *  is not already blown ([Engineering.razeFeature]) -- or a built supply depot, whatever the
+         *  ground under it (`Engineering.complete` then takes only the depot). */
         fun razeableNow(hex: Hex): Boolean =
-            hex.terrain in razeableTerrain() &&
-                !(hex.terrain == TerrainType.CLEAR.value && hex.rubble)
+            LogisticsReserves.hasDepot(hex) ||
+                (hex.terrain in razeableTerrain() && !(hex.terrain == TerrainType.CLEAR.value && hex.rubble))
 
         /**
          * What OG's own Blow applies to, quoted from the game's string template rather than

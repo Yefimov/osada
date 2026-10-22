@@ -96,5 +96,11 @@ fun Equipment.canBeAwardedAsPrototype(eqid: Int): Boolean =
  * (This comment and the file header used to contradict each other -- the header naming the bit while
  * this block called it unidentified; collapsed 2026-07-28.)
  */
-fun Equipment.isPurchasableGroundTransport(eqid: Int): Boolean =
-    equipmentMap[eqid]?.uclass != org.osada.UnitClass.GROUND_TRANSPORT.value
+fun Equipment.isPurchasableGroundTransport(eqid: Int): Boolean {
+    val data = equipmentMap[eqid]
+    // OSADA's logistics formations (2026-10-21) are the one exception: a supply column with the
+    // `Supply Unit` special IS a formation -- it is bought to stand beside the units it supplies.
+    // No imported record carries the bit, so every OG transport is still attach-only.
+    val supplyColumn = data != null && data.attrEx and ATTR_EX_MASK_SUPPLY_UNIT != 0
+    return data?.uclass != org.osada.UnitClass.GROUND_TRANSPORT.value || supplyColumn
+}

@@ -418,6 +418,9 @@ class Game {
         // a save that already placed its arrivals and the repair for one written before the
         // autosave was moved after this step.
         deployArrivingReinforcements()
+        // The logistics policy: what each side holds at the start is already operational.
+        org.osada.rules.SupplyPreparation
+            .initialize(scenario?.map, fromRestore)
         waitUIAnimation = false
         gameStarted = true
         gameEnded = false

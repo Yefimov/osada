@@ -57,6 +57,7 @@ internal object CoopCommanderRoster {
         body.className = "osada-hero-tabbody"
         state.commanders.forEach { commander -> rosterRow(body, model, commander) }
         excuseControls(body, model)
+        CoopCheckpointNotice.appendTo(body)
         body.appendChild(CoopEconomyView.render(state, model.selfCommanderId))
     }
 

@@ -171,10 +171,11 @@ object RulesetResolver {
      * 2026-10-16, on the same terms: Open General has no route-limited supply, and
      * [RuleKey.RAIL_DEMOLITION] the same day: its railways are map data nothing can touch. A custom profile
      * that names no value for one follows Author's Vision here too; one that sets it keeps what it
-     * set.
+     * set. [RuleKey.LOGISTICS_POLICY] since schema 25: Author's Vision keeps the OG depot.
      * (`combat_support_min_bar` was the first member, until schema 21 retired it.)
      */
-    private val OSADA_ONLY = setOf(RuleKey.CRATERS, RuleKey.REGIONAL_SUPPLY, RuleKey.RAIL_DEMOLITION)
+    private val OSADA_ONLY =
+        setOf(RuleKey.CRATERS, RuleKey.REGIONAL_SUPPLY, RuleKey.RAIL_DEMOLITION, RuleKey.LOGISTICS_POLICY)
 
     /**
      * Rules OSADA Default turned on on 2026-10-16 (owner) that Author's Vision -- the launch

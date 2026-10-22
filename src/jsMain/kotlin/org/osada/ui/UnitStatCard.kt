@@ -15,6 +15,7 @@ import org.osada.model.GameUnit
 import org.osada.model.Leaders
 import org.osada.model.getCountryName
 import org.osada.rules.GameRules
+import org.osada.rules.LogisticsReserves
 import org.osada.rules.airGroundedByWeather
 import org.osada.rules.isAir
 import org.osada.rules.unitUsesFuel
@@ -299,6 +300,7 @@ internal class UnitStatCard(
             byId("uFuelBarFill")?.style?.width = "$fuelPct%"
             byId("uFuelBarFillValue")?.textContent = "${unit.getFuel()}/${data.fuel}"
         }
+        fillReserveBar(unit)
     }
 
     // Experience stars: a simple 5-star scale over the existing raw experience value (the
@@ -525,3 +527,16 @@ private fun fillFormationDetail(unit: GameUnit) {
 }
 
 private const val RECENT_FORMATION_EVENTS = 3
+
+/** A depot's logistics reserve, stock over capacity (`rules/LogisticsReserves`); hidden for every
+ *  other formation and whenever finite reserves do not run. */
+private fun fillReserveBar(unit: GameUnit) {
+    val capacity = if (LogisticsReserves.enabled()) LogisticsReserves.capacity(unit) else 0
+    byId("uReserveBarFillRow")?.style?.display = if (capacity > 0) "grid" else "none"
+    if (capacity <= 0) return
+    val stock = LogisticsReserves.reserve(unit)
+    byId("uReserveBarFill")?.style?.width = "${(stock * RESERVE_PERCENT / capacity).coerceIn(0.0, RESERVE_PERCENT)}%"
+    byId("uReserveBarFillValue")?.textContent = "$stock/$capacity"
+}
+
+private const val RESERVE_PERCENT = 100.0

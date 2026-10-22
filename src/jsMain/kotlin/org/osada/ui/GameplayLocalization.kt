@@ -111,6 +111,7 @@ internal object GameplayLocalization {
             "uStrBarFillRow" to "unit_info.bar.strength",
             "uAmmoBarFillRow" to "unit_info.bar.ammo",
             "uFuelBarFillRow" to "unit_info.bar.fuel",
+            "uReserveBarFillRow" to "unit_info.bar.reserve",
         ).forEach { (rowId, prefix) ->
             byId(rowId)?.apply {
                 title = I18n.t("$prefix.help")
@@ -359,6 +360,7 @@ internal object GameplayLocalization {
                 "10" to "fighters",
                 "11" to "bombers",
                 "15" to "naval",
+                "7" to "logistics",
             )
         classKeys.forEach { (id, key) ->
             byId("eqclass-$id")?.apply {

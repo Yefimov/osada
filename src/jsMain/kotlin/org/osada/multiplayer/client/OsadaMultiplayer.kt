@@ -67,6 +67,8 @@ import org.osada.multiplayer.ui.CoopLobbyModel
 import org.osada.multiplayer.ui.CoopLobbyScreen
 import org.osada.multiplayer.ui.CoopRecoveryScreen
 import org.osada.multiplayer.ui.HubModel
+import org.osada.multiplayer.ui.LinkStatus
+import org.osada.multiplayer.ui.LobbyBlockers
 import org.osada.multiplayer.ui.LobbyModel
 import org.osada.multiplayer.ui.LobbyRow
 import org.osada.multiplayer.ui.MultiplayerScenarioChoices
@@ -74,6 +76,7 @@ import org.osada.multiplayer.ui.MultiplayerScreen
 import org.osada.multiplayer.ui.ScenarioChoice
 import org.osada.rules.ruleset.ActiveRuleset
 import org.osada.rules.ruleset.RulesetCompatibility
+import org.osada.showCampaignBlocked
 import org.osada.storage.localStorage
 import org.osada.ui.MinimapPings
 import org.osada.ui.ObserverModeLock
@@ -132,6 +135,9 @@ object OsadaMultiplayer : RoomLinkListener {
     private var coopDraft: CoopCommanderProfile? = null
     private var recoveryCheckpoint: CoopCheckpoint? = null
     private var recoveryPlan: CoopRecoveryPlan? = null
+
+    /** The battle (`missionIndex:missionFile`) whose refused campaign transition this peer has shown. */
+    private var campaignBlockShownFor: String? = null
     private var selectedHumanPlayerId = 0
     private val humanPlayerId: Int
         get() = CoopRuntime.state?.humanPlayerId ?: selectedHumanPlayerId
@@ -161,6 +167,10 @@ object OsadaMultiplayer : RoomLinkListener {
     fun openHub(game: Game) {
         this.game = game
         reset()
+        MultiplayerScreen.linkStatus = ::linkStatus
+        // Installed here, not where a guest applies a snapshot: the host writes its checkpoints
+        // when the server acknowledges them (`CoopCheckpointStore.acknowledge`).
+        CoopCheckpointStore.onDurabilityLost = ::onCheckpointNotDurable
         MultiplayerScreen.showHub(
             HubModel(
                 displayName = storedDisplayName(),
@@ -353,6 +363,7 @@ object OsadaMultiplayer : RoomLinkListener {
 
     override fun onLinkState(state: RoomLinkState) {
         refreshMapPings()
+        MultiplayerScreen.refreshLinkStatus()
         lobbyMessage =
             when (state) {
                 RoomLinkState.CONNECTING -> I18n.t("multiplayer.status.connecting")
@@ -432,7 +443,7 @@ object OsadaMultiplayer : RoomLinkListener {
                 )
         }
         isHost = hostParticipantId != null && hostParticipantId == selfId
-        if (!started) renderLobby() else refreshCoopHud()
+        if (!started) renderLobby() else renderOnlineStatus()
     }
 
     override fun onRoomMessage(
@@ -546,6 +557,35 @@ object OsadaMultiplayer : RoomLinkListener {
             participants.size == MAX_PARTICIPANTS && participants.values.all { it.ready && it.connected }
         }
 
+    /** What [everyoneReady] is still waiting for, in the same order of checks, as a sentence. */
+    private fun startBlocker(
+        minimum: Int,
+        maximum: Int,
+        contentChosen: Boolean,
+    ): String? =
+        LobbyBlockers.text(
+            LobbyBlockers.start(
+                participants.values.map {
+                    val name = it.profile?.name?.ifBlank { null } ?: it.displayName
+                    LobbyBlockers.Seat(name, it.ready, it.connected, roomMode != ROOM_MODE_COOP || it.profile != null)
+                },
+                minimum,
+                maximum,
+                contentChosen,
+            ),
+        )
+
+    /** The header pill's state: the link's own, or why there is none. */
+    private fun linkStatus(): LinkStatus =
+        when (link?.state) {
+            null, RoomLinkState.IDLE ->
+                if (MultiplayerEndpoint.isOnlineAvailable()) LinkStatus.IDLE else LinkStatus.UNAVAILABLE
+            RoomLinkState.CONNECTING -> LinkStatus.CONNECTING
+            RoomLinkState.CONNECTED -> LinkStatus.CONNECTED
+            RoomLinkState.RECONNECTING -> LinkStatus.RECONNECTING
+            RoomLinkState.CLOSED -> LinkStatus.CLOSED
+        }
+
     private fun leaveRoom() {
         if (link != null) post(MultiplayerMessageType.LEAVE_ROOM, json())
         reset()
@@ -585,6 +625,8 @@ object OsadaMultiplayer : RoomLinkListener {
                 selectedScenarioFile = chosen,
                 selectedScenarioName = chosen?.let(::scenarioNameOf),
                 startEnabled = everyoneReady() && chosen != null,
+                startBlocker = startBlocker(MAX_PARTICIPANTS, MAX_PARTICIPANTS, chosen != null),
+                readyBlocker = LobbyBlockers.ready(emptyList(), chosen != null, isHost),
                 onScenarioSelected = ::chooseScenario,
                 sides = MultiplayerScenarioChoices.sides(chosen),
                 selectedPlayerId = selectedHumanPlayerId,
@@ -722,6 +764,8 @@ object OsadaMultiplayer : RoomLinkListener {
                 campaignDifficulty = campaignDifficulty,
                 contentChosen = chosen != null,
                 startEnabled = everyoneReady() && chosen != null,
+                startBlocker = startBlocker(COOP_MIN_PARTICIPANTS, roomCapacity, chosen != null),
+                readyBlocker = LobbyBlockers.ready(issues, chosen != null, isHost),
                 onScenarioSelected = ::chooseScenario,
                 sides = MultiplayerScenarioChoices.sides(chosen),
                 selectedPlayerId = selectedHumanPlayerId,
@@ -906,13 +950,7 @@ object OsadaMultiplayer : RoomLinkListener {
 
     private fun handlePause(payload: dynamic) {
         paused = payload.paused as? Boolean ?: false
-        MultiplayerScreen.setStatus(
-            if (paused) {
-                I18n.t("multiplayer.status.paused")
-            } else {
-                onlineStatusText()
-            },
-        )
+        MultiplayerScreen.setStatus(onlineStatusText())
     }
 
     @Suppress("ReturnCount")
@@ -1135,6 +1173,7 @@ object OsadaMultiplayer : RoomLinkListener {
                     awaitingRejoinSnapshot = false
                     adoptingCheckpointRules = false
                     saveCheckpoint(snapshot)
+                    showSharedCampaignBlock()
                     renderOnlineStatus()
                     queuedSnapshotJson?.let { encoded ->
                         queuedSnapshotJson = null
@@ -1149,13 +1188,42 @@ object OsadaMultiplayer : RoomLinkListener {
         }
     }
 
+    /**
+     * The host refused this battle's campaign transition (`CoopState.campaignBlocked`): every peer
+     * stops at the same battle with the same reason, including after a reconnect. The stop is
+     * reapplied on every restore (the restore's setup clears `gameEnded`); only the message is
+     * shown once per battle.
+     */
+    private fun showSharedCampaignBlock() {
+        val coop = CoopRuntime.state
+        val target = coop?.campaignBlocked ?: return
+        val key = "${coop.missionIndex}:${coop.missionFile}"
+        val announce = campaignBlockShownFor != key
+        campaignBlockShownFor = key
+        game?.showCampaignBlocked(target, announce)
+    }
+
     private fun saveCheckpoint(snapshot: MultiplayerSnapshot) {
         if (roomMode != ROOM_MODE_COOP) return
         // The network autosave: every participant keeps the latest acknowledged checkpoint in its
-        // browser. A file on disk is only ever written by hand (Resume session -> export).
+        // browser. A file on disk is only ever written by hand (Headquarters or Resume session ->
+        // export).
         runCatching { CoopCheckpointStore.save(snapshot) }.onFailure {
             console.warn("[coop] checkpoint refused", it.message)
         }
+    }
+
+    /**
+     * Co-op §14.9: the browser refused the checkpoint. Said once, as a message; until a write
+     * succeeds again the status line keeps saying it and Headquarters offers the export, so the
+     * player never has to leave the match to rescue the newest checkpoint.
+     */
+    private fun onCheckpointNotDurable(reason: String) {
+        if (!started) return
+        console.warn("[coop] checkpoint held in memory only:", reason)
+        org.osada.multiplayer.ui.CoopCheckpointNotice
+            .show(reason)
+        renderOnlineStatus()
     }
 
     /**
@@ -1303,9 +1371,39 @@ object OsadaMultiplayer : RoomLinkListener {
         )
     }
 
-    /** A cooperative room says nothing while all is well: the revision number is not for players. */
-    private fun onlineStatusText(): String =
-        if (roomMode == ROOM_MODE_COOP) "" else I18n.t("multiplayer.status.online", mapOf("revision" to revision))
+    /**
+     * The match's standing line (UX-6): who is away, whether orders are paused, and what can be
+     * done about it, before the quieter notices. A cooperative room says nothing while all is
+     * well: the revision number is not for players.
+     */
+    private fun onlineStatusText(): String {
+        val hostName = hostParticipantId?.let(::seatName)
+        val excused = CoopRuntime.state?.excused.orEmpty()
+        val absent =
+            participants.values.filter {
+                !it.connected &&
+                    it.participantId != hostParticipantId &&
+                    CoopRuntime.state?.commanderOfParticipant(it.participantId)?.id !in excused
+            }
+        return when {
+            paused && hostName != null -> I18n.t("multiplayer.status.paused.named", mapOf("name" to hostName))
+            paused -> I18n.t("multiplayer.status.paused")
+            roomMode != ROOM_MODE_COOP -> I18n.t("multiplayer.status.online", mapOf("revision" to revision))
+            absent.isNotEmpty() ->
+                I18n.t(
+                    if (isHost) "multiplayer.coop.status.absent.host" else "multiplayer.coop.status.absent.guest",
+                    mapOf("names" to absent.joinToString(", ") { seatName(it.participantId) }),
+                )
+            CoopCheckpointStore.heldInMemoryOnly -> I18n.t("multiplayer.coop.checkpoint.memory_only.status")
+            else -> ""
+        }
+    }
+
+    /** A participant as teammates know them: their commander's name, else their display name. */
+    private fun seatName(participantId: String): String =
+        CoopRuntime.state?.commanderOfParticipant(participantId)?.name
+            ?: participants[participantId]?.displayName
+            ?: participantId
 
     private fun renderOnlineStatus() {
         org.osada.ui.briefing.CoopBriefingBridge
@@ -1408,7 +1506,9 @@ object OsadaMultiplayer : RoomLinkListener {
         campaignFile = null
         recoveryCheckpoint = null
         recoveryPlan = null
+        campaignBlockShownFor = null
         CoopCheckpointStore.clearPending()
+        CoopCheckpointStore.beginSession()
         participants.clear()
         revision = 0
         authorityEpoch = 0

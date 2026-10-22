@@ -3,6 +3,7 @@ package org.osada.model
 import org.osada.UnitClass
 import org.osada.rules.GameRules
 import org.osada.rules.LeaderOnUpgrade
+import org.osada.rules.LogisticsReserves
 import org.osada.rules.isTransportable
 
 @JsExport
@@ -311,6 +312,15 @@ class GameUnit(
     var depotPaidThisTurn: Boolean = false
 
     /**
+     * The logistics reserve this depot or supply column still carries, in reserve points
+     * (`rules/LogisticsReserves`), or [org.osada.rules.LogisticsReserves.UNSET] for the full
+     * initial stock it was bought or placed with. Separate from its own [ammo] and [fuel]. Only
+     * written under the logistics policy's version 3; an optional save key, carried between
+     * battles like ammunition.
+     */
+    var logisticsReserve: Int = -1
+
+    /**
      * Whether this formation has been SABOTAGED — OG's `Saboteur` (`rules/Sabotage`, 2026-08-27).
      *
      * OG's penalties: −2 attack and −2 defence, the next move and the next attack lost, and no
@@ -462,6 +472,9 @@ class GameUnit(
             newClass = UnitClass.AIR_DEFENCE.value
         }
         if (oldClass != newClass) return false
+        // A depot's logistics reserve survives the re-equipment and gains nothing from it
+        // (`rules/LogisticsReserves.afterUpgrade`) -- read before the record changes.
+        val oldStock = LogisticsReserves.reserve(this)
         this.eqid = targetEqid
         if (GameRules.isTransportable(this.eqid) && transportEqid > 0) {
             setTransport(transportEqid)
@@ -469,6 +482,7 @@ class GameUnit(
             transport = null
         }
         refillAmmoFuel()
+        LogisticsReserves.afterUpgrade(this, oldStock)
         // OG's `upgrade_ldr`: a leader drawn for the OLD equipment's class may be useless on the
         // new one, and the efile decides whether to keep, reroll or drop them
         // (`rules/LeaderOnUpgrade`). A no-op under `eqp-lxf`'s own 0, which is every shipped efile.
@@ -552,4 +566,5 @@ private fun GameUnit.copyTurnBudgets(other: GameUnit) {
     hasAmbushedThisTurn = other.hasAmbushedThisTurn
     hasSupportedThisTurn = other.hasSupportedThisTurn
     depotPaidThisTurn = other.depotPaidThisTurn
+    logisticsReserve = other.logisticsReserve
 }

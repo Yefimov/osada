@@ -74,6 +74,10 @@ class CoopLobbyModel(
     val selectedPlayerId: Int = 0,
     val onSideSelected: (Int) -> Unit = {},
     val onRestore: (CoopCheckpoint) -> Unit = {},
+    /** Why Start cannot be pressed yet ([LobbyBlockers]); null when nothing is missing. */
+    val startBlocker: String? = null,
+    /** Why this player's Ready is disabled; null when it is not. */
+    val readyBlocker: String? = null,
 )
 
 /**
@@ -132,6 +136,7 @@ object CoopLobbyScreen {
             I18n.t(
                 if (resumeSelection) "multiplayer.coop.content.resume.help" else "multiplayer.coop.lobby.description",
             ),
+            compact = true,
         )
         val body = MultiplayerScreen.panel("osada-mp-body osada-mp-body--lobby osada-coop-lobby")
         root.appendChild(body)
@@ -141,9 +146,15 @@ object CoopLobbyScreen {
                 MultiplayerScreen.text(it).apply { className = "osada-mp-alert osada-mp-alert--info" },
             )
         }
-        body.appendChild(battleCard(model))
-        if (!resumeSelection) {
-            body.appendChild(cardsGrid(model))
+        if (resumeSelection) {
+            body.appendChild(battleCard(model))
+        } else {
+            // UX-2: the roster (with your own card as its summary) first, the battle beside it on
+            // a desktop, so who is here, who is ready and the Ready/Start footer share one screen.
+            val top = MultiplayerScreen.panel("osada-coop-lobby-top")
+            top.appendChild(cardsGrid(model))
+            top.appendChild(battleCard(model))
+            body.appendChild(top)
             body.appendChild(editorCard(model))
         }
         root.appendChild(footer(model))
@@ -162,6 +173,7 @@ object CoopLobbyScreen {
                 .text(I18n.t("multiplayer.coop.room_code.help", mapOf("min" to model.minimum, "max" to model.capacity)))
                 .apply { className = "osada-mp-room-help" },
         )
+        RoomInvitation.actions(model.roomCode)?.let(room::appendChild)
         return room
     }
 
@@ -675,6 +687,9 @@ object CoopLobbyScreen {
 
     private fun footer(model: CoopLobbyModel): HTMLElement {
         val footer = MultiplayerScreen.panel("osada-mp-footer")
+        if (!resumeSelection) {
+            MultiplayerScreen.blockerLine(model.startBlocker, model.readyBlocker)?.let(footer::appendChild)
+        }
         val ready =
             MultiplayerScreen.button(
                 I18n.t(if (model.selfReady) "multiplayer.ready.cancel.label" else "multiplayer.ready.label"),

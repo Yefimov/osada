@@ -25,10 +25,18 @@ class EquipmentClassTabsTest {
         // used to ride along in the Tank and Air Fighter tabs, which put Horse/Mules/Wagon in the
         // middle of the tank list. A transport is chosen in the transport strip under the unit
         // being bought, not browsed as a combat class.
-        val allOnly = setOf(UnitClass.GROUND_TRANSPORT, UnitClass.AIR_TRANSPORT)
+        // Ground Transport has its own Logistics tab since 2026-10-21 (supply columns only), so only
+        // Air Transport is still reachable from All alone.
+        val allOnly = setOf(UnitClass.AIR_TRANSPORT)
         val missing = UnitClass.entries.filter { it != UnitClass.NONE && it !in allOnly && it.value !in covered }
         assertTrue(missing.isEmpty(), "no tab lists: $missing")
         assertTrue(allOnly.none { it.value in covered }, "carrier classes must not reappear in a combat-class tab")
+        val logistics = UIBuilder.logisticsTabClass.toString()
+        val combatTabs = UIBuilder.eqClassButtons.keys.filter { it != "0" && it != logistics }
+        assertTrue(
+            combatTabs.none { UnitClass.GROUND_TRANSPORT in UIBuilder.classesForTab(it.toInt()) },
+            "ground transport lives only in the Logistics tab",
+        )
     }
 
     @Test
@@ -86,7 +94,7 @@ class EquipmentClassTabsTest {
     /** Every tab needs a localization key, or it silently keeps its English fallback label. */
     @Test
     fun everyTabHasALocalizationKey() {
-        val keyed = setOf("0", "1", "2", "3", "4", "6", "8", "9", "10", "11", "15")
+        val keyed = setOf("0", "1", "2", "3", "4", "6", "7", "8", "9", "10", "11", "15")
 
         assertEquals(keyed, UIBuilder.eqClassButtons.keys.toSet())
     }

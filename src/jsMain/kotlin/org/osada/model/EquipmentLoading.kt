@@ -43,21 +43,33 @@ fun Equipment.addPlayersEquipment(
     resetEquipment()
     val generation = loadGeneration
     val fromPlayers = mutableSetOf(-1)
+    val support = mutableSetOf<Int>()
     players.forEach { player ->
         fromPlayers.add(player.country)
         player.supportCountries.forEach { sc ->
-            if (sc > 0) fromPlayers.add(sc - 1)
+            if (sc > 0) support.add(sc - 1)
         }
     }
     // The index is a one-off fetch cached for the session, so this is synchronous after the first
     // scenario; the callback shape is what keeps the very first load correct.
     EquipmentCountryIndex.ensureLoaded {
-        if (generation != loadGeneration) return@ensureLoaded
-        // `countryFilesFor` answers in FILE numbers and the load set holds the 0-based country id
-        // it derives them from, hence the -1. See [Equipment.EQUIPMENT_PATH].
-        EquipmentCountryIndex.countryFilesFor(requiredEqids).forEach { fromPlayers.add(it - 1) }
-        equipmentToLoadSet.addAll(fromPlayers)
-        EquipmentLoadOperation(generation, equipmentToLoadSet.toList(), onFailure, onComplete).start()
+        // OSADA's authored logistics variants are built while their source's country file is
+        // parsed, so the file has to be held first (`LogisticsEquipment`).
+        LogisticsEquipment.ensureLoaded {
+            if (generation != loadGeneration) return@ensureLoaded
+            // A support nation is a NATIONALITY, and a restore also adds every saved unit's flag
+            // (`GameStateRestore.addSavedUnitEquipmentCountries`): 16 scenarios author `flag="362"`,
+            // a nation with no equipment of its own, so its file does not exist and fetching it
+            // failed the whole load of every save or room snapshot of those battles. A nation the
+            // index says owns nothing has nothing to load; a player's own country is still fetched
+            // unconditionally, so a genuinely missing file keeps failing loudly.
+            support.filterTo(fromPlayers) { EquipmentCountryIndex.hasCountryFile(it + 1) }
+            // `countryFilesFor` answers in FILE numbers and the load set holds the 0-based country
+            // id it derives them from, hence the -1. See [Equipment.EQUIPMENT_PATH].
+            EquipmentCountryIndex.countryFilesFor(requiredEqids).forEach { fromPlayers.add(it - 1) }
+            equipmentToLoadSet.addAll(fromPlayers)
+            EquipmentLoadOperation(generation, equipmentToLoadSet.toList(), onFailure, onComplete).start()
+        }
     }
 }
 
@@ -198,6 +210,8 @@ fun Equipment.parseCountryEquipment(
             parsed += equipment
         }
     }
+    // OSADA's logistics variants of this file's transports, filed under their class in `indexes`.
+    parsed += LogisticsEquipment.materialize(unitsDynamic, parseHints, indexes)
     equipmentIndexes[country] = indexes
     parsed.forEach { equipmentMap[it.eqid] = it }
     console.log(
