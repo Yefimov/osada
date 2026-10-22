@@ -26,7 +26,10 @@ import org.osada.model.Player
 object SupplyPreparation {
     /** Whether [hex] is a kind of place that can be a supply source at all. */
     private fun isFacility(hex: Hex): Boolean =
-        hex.station || hex.terrain == TerrainType.CITY.value || hex.terrain == TerrainType.PORT.value
+        hex.station ||
+            hex.terrain == TerrainType.CITY.value ||
+            hex.terrain == TerrainType.PORT.value ||
+            (hex.terrain == TerrainType.AIRFIELD.value && AirSupply.enabled())
 
     /** A fresh battle: stations held by a ground formation at the start are already operational.
      *  A restored one ([fromRestore]) keeps its saved state. */

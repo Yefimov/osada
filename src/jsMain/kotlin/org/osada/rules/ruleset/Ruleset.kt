@@ -161,8 +161,13 @@ package org.osada.rules.ruleset
  * 27 (2026-10-21) moved OSADA Default to logistics policy VERSION 3: finite depot reserves and the
  * sapper-built supply depot (`rules/LogisticsReserves`). A save keeps the version it resolved; a
  * schema-26 block that lacks the key reads it as version 2.
+ *
+ * 28 (2026-10-22) moved OSADA Default to logistics policy VERSION 4: every friendly airfield with an
+ * air corridor clear of known enemy air defence is a supply source, and replacements bought on an
+ * operational supply facility cost less (`rules/AirSupply`). A save keeps the version it resolved;
+ * a schema-27 block that lacks the key reads it as version 3.
  */
-const val RULESET_SCHEMA_VERSION = 27
+const val RULESET_SCHEMA_VERSION = 28
 
 /** The [RuleKey.LOGISTICS_POLICY] versions (`rules/LogisticsPolicy`). */
 object LogisticsPolicyVersions {
@@ -175,7 +180,11 @@ object LogisticsPolicyVersions {
     /** Version 2 plus finite depot reserves and the sapper-built depot (2026-10-21, schema 27). */
     const val FINITE_RESERVES = 3
 
-    const val LATEST = FINITE_RESERVES
+    /** Version 3 plus airfield sources behind an air corridor and cheaper replacements on a supply
+     *  facility (2026-10-22, schema 28). */
+    const val AIRFIELD_SOURCES = 4
+
+    const val LATEST = AIRFIELD_SOURCES
 }
 
 /** Serialized keys understood historically but no longer configurable or gameplay-relevant. */
@@ -637,6 +646,11 @@ enum class RuleKey(
      * supply depot (`rules/LogisticsReserves`). A reserve-funded delivery no longer needs the depot
      * to be connected; an empty depot gives no help.
      *
+     * **Version 4 (schema 28, owner 2026-10-22)** makes every friendly airfield a source while an air
+     * corridor clear of known enemy air defence joins it to a map edge or to a working city, port or
+     * station (`rules/AirSupply`), and takes 20% off replacements bought on an operational supply
+     * facility (`rules/FacilityReplacements`).
+     *
      * Trial values, not tuned balance. OSADA Default runs the latest version, Author's Vision none
      * (`RulesetResolver.OSADA_ONLY`). Call site: `rules/LogisticsPolicy`.
      */
@@ -899,7 +913,9 @@ enum class RulesetSource {
      * snow, with their fire through the weather halved ([RULE_FORCED]) and the other weather
      * penalties as they are (2026-09-27, `tools/og-import/OG_REGISTER.md` §2.3; no longer labelled
      * a trial since 2026-10-16, owner). Not a claim about Open General -- whose manual forbids
-     * bad-weather air attacks -- and never the default.
+     * bad-weather air attacks -- and never the default. Retired from the built-in list on
+     * 2026-10-22 (owner), once OSADA Default flew aircraft in bad weather; kept so a battle saved
+     * under it ([AVIATION_TRIAL_ID][RulesetProfile.AVIATION_TRIAL_ID]) still reads and names it.
      */
     AVIATION_TRIAL,
 }
@@ -1059,6 +1075,9 @@ object RulesetDefaults {
     /** The schema whose OSADA Default moved the policy to version 3 (finite reserves). */
     private const val LOGISTICS_RESERVES_SCHEMA = 27
 
+    /** The schema whose OSADA Default moved the policy to version 4 (airfield sources). */
+    private const val LOGISTICS_AIRFIELDS_SCHEMA = 28
+
     /**
      * The value a stored block written at [schemaVersion] meant by leaving [rule] out. Saves carry
      * every key, so this matters only for a block older than the key itself -- which must not gain
@@ -1075,6 +1094,8 @@ object RulesetDefaults {
                 LogisticsPolicyVersions.TRIAL_ONE
             rule == RuleKey.LOGISTICS_POLICY && schemaVersion < LOGISTICS_RESERVES_SCHEMA ->
                 LogisticsPolicyVersions.INTERDICTION_GRADIENT
+            rule == RuleKey.LOGISTICS_POLICY && schemaVersion < LOGISTICS_AIRFIELDS_SCHEMA ->
+                LogisticsPolicyVersions.FINITE_RESERVES
             schemaVersion < BARRAGE_DEFAULT_ON_SCHEMA -> BEFORE_SCHEMA_24[rule] ?: OSADA.getValue(rule)
             else -> OSADA.getValue(rule)
         }

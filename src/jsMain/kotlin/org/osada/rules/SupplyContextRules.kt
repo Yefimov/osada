@@ -61,6 +61,10 @@ data class SupplyContext(
     val reserve: ReserveTerms? = null,
     /** A friendly depot alongside has nothing left, so it gives no help (policy version 3). */
     val depotEmpty: Boolean = false,
+    /** This friendly airfield's air corridor is closed by enemy air defence (policy version 4). */
+    val airCorridorBlocked: Boolean = false,
+    /** Replacements bought here cost this percent less, or 0 (policy version 4). */
+    val replacementDiscount: Int = 0,
 )
 
 /**
@@ -215,6 +219,8 @@ object SupplyContextRules {
             deliveryCeiling = logistics?.ceiling,
             depotCutOff = logistics?.depotCutOff == true,
             depotEmpty = logistics?.depotEmpty == true,
+            airCorridorBlocked = logistics?.airCorridorBlocked == true,
+            replacementDiscount = logistics?.replacementDiscount ?: 0,
             preparing = logistics?.preparing,
             regionalPercent = access?.percent,
             regionalRouteCost = access?.routeCost,

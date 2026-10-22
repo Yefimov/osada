@@ -12,6 +12,7 @@ import org.osada.model.isWorking
 import org.osada.rules.ActionAvailability
 import org.osada.rules.ActionBlockReason
 import org.osada.rules.ActionEffectKind
+import org.osada.rules.AirSupply
 import org.osada.rules.HexSupply
 import org.osada.rules.LogisticsPolicy
 import org.osada.rules.SupplySource
@@ -220,6 +221,7 @@ internal object SupplyAreaLegend {
     private fun fillLabels(legend: HTMLElement) {
         val mode =
             when {
+                SupplyAreaOverlay.regional() && AirSupply.enabled() -> "hud.supply_legend.mode_logistics_air"
                 SupplyAreaOverlay.regional() && LogisticsPolicy.enabled() -> "hud.supply_legend.mode_logistics"
                 SupplyAreaOverlay.regional() -> "hud.supply_legend.mode_regional"
                 else -> "hud.supply_legend.mode_standard"

@@ -93,7 +93,11 @@ object UnitPredicates {
      */
     fun isTransportable(eqid: Int): Boolean {
         val data = if (eqid < 1) null else Equipment.equipment[eqid]
-        if (data == null || data.uclass == UnitClass.FORTIFICATION.value) return false
+        // A ground transport -- an OSADA supply column included, whose record is copied from a
+        // transport and keeps its `groundweight` -- IS the vehicle; it never rides another one
+        // (owner, 2026-10-22: no transport offered for a supply wagon or lorry column).
+        val neverCarried = setOf(UnitClass.FORTIFICATION.value, UnitClass.GROUND_TRANSPORT.value)
+        if (data == null || data.uclass in neverCarried) return false
         val submarinesMayBuy =
             data.uclass == UnitClass.SUBMARINE.value && EfileConfig.intKey("sub_buytra", 0) == 1
         return data.groundweight > 0 || submarinesMayBuy

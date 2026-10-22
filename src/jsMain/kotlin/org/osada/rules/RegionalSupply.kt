@@ -279,25 +279,16 @@ internal object RegionalSupply {
 
     /** Whether [hex] feeds [side]'s supply: a working city or port it owns, or a station it owns
      *  or holds -- and, under the logistics policy, one that has finished preparing after its
-     *  capture or occupation ([SupplyPreparation]; [ignorePreparation] asks without that term). */
+     *  capture or occupation ([SupplyPreparation]; [ignorePreparation] asks without that term).
+     *  Under the policy's version 4 a friendly airfield with an open air corridor too ([AirSupply]). */
     fun isSource(
         map: GameMap,
         hex: Hex,
         side: Int,
         ignorePreparation: Boolean = false,
-    ): Boolean {
-        val owned = hex.owner != -1 && map.getPlayer(hex.owner).side == side
-        val portsSupply = map.ruleContext.portsSupply
-        val held = hex.unit?.player?.side == side
-        val feeds =
-            when {
-                hex.isWorking(TerrainType.CITY.value) -> owned
-                hex.isWorking(TerrainType.PORT.value) -> owned && portsSupply
-                hex.station -> owned || (hex.owner == -1 && held)
-                else -> false
-            }
-        return feeds && (ignorePreparation || SupplyPreparation.operational(hex, side))
-    }
+    ): Boolean =
+        isGroundSupplySource(map, hex, side, ignorePreparation) ||
+            AirSupply.isAirSource(map, hex, side, ignorePreparation)
 
     /** A small binary min-heap of (cost, cell) pairs. */
     private class MinQueue {
@@ -379,4 +370,24 @@ private fun roadEdge(
     val from = map.map?.getOrNull(fromRow)?.getOrNull(fromCol)
     val to = map.map?.getOrNull(toRow)?.getOrNull(toCol)
     return from != null && to != null && RoadNetwork.connects(from, fromRow, fromCol, to, toRow, toCol)
+}
+
+/** [RegionalSupply.isSource] without airfields: a city, port or station -- what an air corridor can end at. */
+internal fun isGroundSupplySource(
+    map: GameMap,
+    hex: Hex,
+    side: Int,
+    ignorePreparation: Boolean = false,
+): Boolean {
+    val owned = hex.owner != -1 && map.getPlayer(hex.owner).side == side
+    val portsSupply = map.ruleContext.portsSupply
+    val held = hex.unit?.player?.side == side
+    val feeds =
+        when {
+            hex.isWorking(TerrainType.CITY.value) -> owned
+            hex.isWorking(TerrainType.PORT.value) -> owned && portsSupply
+            hex.station -> owned || (hex.owner == -1 && held)
+            else -> false
+        }
+    return feeds && (ignorePreparation || SupplyPreparation.operational(hex, side))
 }

@@ -19,12 +19,13 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The opt-in "aircraft in bad weather" trial (`tools/og-import/OG_REGISTER.md` §2.3): a built-in overlay that lets
- * aircraft start attacks in overcast, rain and snow while every existing weather penalty still applies. It must never
- * change the other profiles.
+ * The former "aircraft in bad weather" overlay (`tools/og-import/OG_REGISTER.md` §2.3). It left the built-in list on
+ * 2026-10-22 because OSADA Default flies aircraft in bad weather; a battle saved under it must still read back with
+ * its source and its rules.
  */
 class AviationTrialProfileTest {
     private val fighterEqid = 7301
@@ -56,6 +57,17 @@ class AviationTrialProfileTest {
         ActiveRuleset.set(RulesetResolver.resolve(RulesetProfileStore.builtIns().first { it.source == source }))
     }
 
+    /** What a save written before 2026-10-22 under the overlay carries. */
+    private fun savedUnderTheOverlay(): ResolvedRuleset =
+        RulesetResolver.resolve(
+            RulesetProfile(
+                id = RulesetProfile.AVIATION_TRIAL_ID,
+                name = "",
+                source = RulesetSource.AVIATION_TRIAL,
+                overrides = mapOf(RuleKey.WEATHER_GROUNDS_AIRCRAFT to 0),
+            ),
+        )
+
     private fun fighter() =
         GameUnit(fighterEqid).apply {
             owner = 0
@@ -63,18 +75,26 @@ class AviationTrialProfileTest {
         }
 
     @Test
-    fun theTrialIsABuiltInThatOnlyLiftsTheGrounding() {
-        val trial = RulesetProfileStore.builtIns().single { it.source == RulesetSource.AVIATION_TRIAL }
-        assertEquals(RulesetProfile.AVIATION_TRIAL_ID, trial.id)
-        assertEquals(mapOf(RuleKey.WEATHER_GROUNDS_AIRCRAFT to 0), trial.overrides)
+    fun theOverlayIsNoLongerABuiltIn() {
+        assertTrue(RulesetProfileStore.builtIns().none { it.source == RulesetSource.AVIATION_TRIAL })
+        assertNull(RulesetProfileStore.byId(RulesetProfile.AVIATION_TRIAL_ID))
     }
 
     @Test
-    fun underTheTrialAircraftMayAttackInSnowWithThePenaltiesStillOn() {
-        select(RulesetSource.AVIATION_TRIAL)
+    fun aBattleSavedUnderTheOverlayKeepsItsSourceAndFliesInSnow() {
+        val restored = deserializeRuleset(serializeRuleset(savedUnderTheOverlay()))!!
+        assertEquals(RulesetSource.AVIATION_TRIAL, restored.source)
+        assertEquals(RulesetProfile.AVIATION_TRIAL_ID, restored.id)
+        ActiveRuleset.set(restored)
         assertFalse(AttackEligibility.airGroundedByWeather(fighter()))
         assertTrue(ActiveRuleset.flag(RuleKey.WEATHER_HALVES_AIR_GROUND, false), "halved air-ground fire stays")
         assertEquals(3, WeatherCombatRules.defenseBonus(), "the rain/snow defence bonus stays")
+    }
+
+    @Test
+    fun osadaDefaultFliesAircraftInSnow() {
+        select(RulesetSource.OSADA_DEFAULT)
+        assertFalse(AttackEligibility.airGroundedByWeather(fighter()))
     }
 
     @Test

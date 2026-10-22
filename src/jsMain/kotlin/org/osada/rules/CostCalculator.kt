@@ -103,7 +103,9 @@ object CostCalculator {
      * through here: `green_cost` and `elite_cost` are both percentages of the SAME standard cost,
      * so charging one on top of the other would compound them.
      *
-     * An aircraft repaired inside an [Airbase]'s hangar pays its discounted price ([Airbase.repairCost]).
+     * An aircraft repaired inside an [Airbase]'s hangar pays its discounted price ([Airbase.repairCost]),
+     * and under the logistics policy's version 4 a ground formation on a working supply facility pays
+     * less too ([FacilityReplacements]).
      */
     fun reinforceCostPerStrength(
         unit: GameUnit,
@@ -111,7 +113,8 @@ object CostCalculator {
     ): Int {
         val penalty = if (overStrength) OVERSTRENGTH_PENALTY else 1.0
         val standard = kotlin.math.round(calculateUnitCostPerStrength(unit) * penalty).toInt()
-        return Airbase.repairCost(unit, influenced(unit, EliteReplacements.priced(standard)))
+        val price = Airbase.repairCost(unit, influenced(unit, EliteReplacements.priced(standard)))
+        return FacilityReplacements.cost(unit, price)
     }
 
     /** Prestige refunded when disbanding/selling [unit] at its current strength. */

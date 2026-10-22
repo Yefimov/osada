@@ -18,11 +18,12 @@ object RulesetProfileStore {
     private const val KEY = "osada-ruleset-profiles"
 
     /**
-     * The three entries that always exist, in the picker's documented order (§1).
+     * The entries that always exist, in the picker's documented order (§1): the first follows the
+     * content, the second is OSADA's baseline.
      *
-     * Open General Fidelity joined them on 2026-08-19. It sits
-     * last of the three because it is the most opinionated: the first entry follows the content,
-     * the second is OSADA's baseline, and only the third asserts a whole foreign ruleset.
+     * The *Aircraft in Bad Weather* overlay left the list on 2026-10-22 (owner): OSADA Default has
+     * flown aircraft in bad weather since 2026-10-16. Its [RulesetSource.AVIATION_TRIAL] stays so a
+     * battle saved under it still names it.
      */
     fun builtIns(): List<RulesetProfile> =
         listOf(
@@ -35,14 +36,6 @@ object RulesetProfileStore {
                 id = RulesetProfile.OSADA_DEFAULT_ID,
                 name = "",
                 source = RulesetSource.OSADA_DEFAULT,
-            ),
-            // Last and opt-in: an experiment, selected only by a player who asks for it. A save
-            // records the ruleset it ran under, so no existing battle changes.
-            RulesetProfile(
-                id = RulesetProfile.AVIATION_TRIAL_ID,
-                name = "",
-                source = RulesetSource.AVIATION_TRIAL,
-                overrides = mapOf(RuleKey.WEATHER_GROUNDS_AIRCRAFT to 0),
             ),
         )
 

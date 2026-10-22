@@ -125,7 +125,7 @@ class InterdictionGradientTest : OgRulesTestHarness() {
     @Test
     fun osadaDefaultRunsTheLatestVersionAndOlderBlocksKeepTheirVersion() {
         assertEquals(
-            LogisticsPolicyVersions.FINITE_RESERVES,
+            LogisticsPolicyVersions.AIRFIELD_SOURCES,
             RulesetDefaults.OSADA.getValue(RuleKey.LOGISTICS_POLICY),
         )
         val without = RulesetDefaults.OSADA - RuleKey.LOGISTICS_POLICY
@@ -134,6 +134,7 @@ class InterdictionGradientTest : OgRulesTestHarness() {
             25 to LogisticsPolicyVersions.TRIAL_ONE,
             26 to LogisticsPolicyVersions.INTERDICTION_GRADIENT,
             27 to LogisticsPolicyVersions.FINITE_RESERVES,
+            28 to LogisticsPolicyVersions.AIRFIELD_SOURCES,
         ).forEach { (schema, expected) ->
             val resolved = RulesetResolver.fromEffective("s", "S", RulesetSource.OSADA_DEFAULT, schema, without)
             assertEquals(expected, resolved.effective(RuleKey.LOGISTICS_POLICY), "schema $schema")

@@ -64,13 +64,13 @@ class AuthorsVisionProfileTest {
         )
 
     @Test
-    fun theBuiltInProfilesAreTheTwoBaselinesThenTheOptInTrial() {
+    fun theBuiltInProfilesAreTheTwoBaselines() {
         val builtIns = RulesetProfileStore.builtIns()
 
-        // The OG preset was retired; the aviation trial (2026-09-27) is an opt-in overlay listed
-        // last, never a default.
+        // The OG preset was retired, and the aviation overlay left on 2026-10-22: OSADA Default
+        // already flies aircraft in bad weather.
         assertEquals(
-            listOf(RulesetSource.AUTHORS_VISION, RulesetSource.OSADA_DEFAULT, RulesetSource.AVIATION_TRIAL),
+            listOf(RulesetSource.AUTHORS_VISION, RulesetSource.OSADA_DEFAULT),
             builtIns.map { it.source },
         )
     }
@@ -135,7 +135,7 @@ class AuthorsVisionProfileTest {
     /** 2026-10-16 (owner): aircraft attacking in bad weather always fire through it at half. */
     @Test
     fun aircraftInBadWeatherAlwaysHalveTheirFire() {
-        val aviation = RulesetResolver.resolve(RulesetProfileStore.byId(RulesetProfile.AVIATION_TRIAL_ID)!!)
+        val aviation = osadaDefault()
         assertEquals(0, aviation.effective(RuleKey.WEATHER_GROUNDS_AIRCRAFT))
         assertEquals(1, aviation.effective(RuleKey.WEATHER_HALVES_AIR_GROUND))
 

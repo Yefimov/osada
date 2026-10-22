@@ -65,6 +65,21 @@ internal object AirfieldOwnership {
         }
     }
 
+    /** Every hex of the airfield ([row], [col]) belongs to, itself included: the same flood fill. */
+    fun fieldHexes(
+        map: GameMap,
+        row: Int,
+        col: Int,
+    ): List<Hex> {
+        val start = map.map?.getOrNull(row)?.getOrNull(col) ?: return emptyList()
+        val hexes = mutableListOf(start)
+        fieldValues(map, row, col) { hex ->
+            hexes += hex
+            -1
+        }
+        return hexes
+    }
+
     /** Every flag on the airfield ([row], [col]) belongs to: a flood fill over adjacent airfield hexes. */
     private fun fieldFlags(
         map: GameMap,

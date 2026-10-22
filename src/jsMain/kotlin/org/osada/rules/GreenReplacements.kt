@@ -76,11 +76,14 @@ object GreenReplacements {
      * base. [EliteReplacements] carries the pair.
      */
     fun costPerStrength(unit: GameUnit): Int =
-        Airbase.repairCost(
+        FacilityReplacements.cost(
             unit,
-            CostCalculator.influenced(
+            Airbase.repairCost(
                 unit,
-                (CostCalculator.calculateUnitCostPerStrength(unit) * costPercent() / PERCENT).coerceAtLeast(1),
+                CostCalculator.influenced(
+                    unit,
+                    (CostCalculator.calculateUnitCostPerStrength(unit) * costPercent() / PERCENT).coerceAtLeast(1),
+                ),
             ),
         )
 

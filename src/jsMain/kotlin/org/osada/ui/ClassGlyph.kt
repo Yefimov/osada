@@ -10,7 +10,8 @@ import org.w3c.dom.HTMLElement
  *
  * Most tabs have an `osada-menu` font glyph ([UIBuilder.eqClassButtons]). Fortification never had
  * one -- the font's glyph map is not recovered, and guessing a codepoint is how the wrong picture
- * ends up on a button -- so it gets an inline SVG tower instead (2026-09-26). It is drawn in
+ * ends up on a button -- so it gets an inline SVG tower instead (2026-09-26), and Logistics a supply
+ * lorry (2026-10-22). It is drawn in
  * `currentColor` at `1em`, so it takes the colour and size of whatever glyph it stands beside.
  *
  * The SVG is not stored in [UIBuilder.eqClassButtons] because the dossier writes those glyphs with
@@ -24,6 +25,19 @@ internal object ClassGlyph {
             "M4 2h3v2h2V2h2v2h2V2h2v2h2V2h3v6l-2 2v10h2v2H4v-2h2V10L4 8z" +
             "M10 20v-4a2 2 0 0 1 4 0v4z" +
             "M11 11h2v3h-2z" +
+            "\"/></svg>"
+
+    /** A supply lorry for the Logistics tab (owner, 2026-10-22): a cargo box, a cab with its window
+     *  cut out, and two wheels. */
+    private const val LOGISTICS_SVG =
+        "<svg class=\"osada-class-svg\" viewBox=\"0 0 24 24\" aria-hidden=\"true\">" +
+            "<path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"" +
+            "M1 5h13v11H1z" +
+            "M4 8h7v1.5H4zM4 11h7v1.5H4z" +
+            "M15 8h4.5l3.5 4.5V16h-8z" +
+            "M16.5 9.5h2.3l2 2.8h-4.3z" +
+            "M3 18.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0z" +
+            "M15 18.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0z" +
             "\"/></svg>"
 
     /** Tab id -> the `equipment.class_tab.<key>` I18n keys (the same table the window's own
@@ -59,6 +73,7 @@ internal object ClassGlyph {
         val glyph = UIBuilder.eqClassButtons[tabKey]?.first
         when {
             tabKey == UnitClass.FORTIFICATION.value.toString() -> target.innerHTML = FORTIFICATION_SVG
+            tabKey == UIBuilder.logisticsTabClass.toString() -> target.innerHTML = LOGISTICS_SVG
             !glyph.isNullOrEmpty() -> target.textContent = glyph
             else -> return false
         }

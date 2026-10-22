@@ -112,6 +112,10 @@ internal object LogisticsPolicy {
         val preparing: SupplyPreparation.Preparing?,
         /** Version 3: a friendly depot alongside is empty ([LogisticsReserves.emptyDepotAt]). */
         val depotEmpty: Boolean = false,
+        /** Version 4: this hex is a friendly airfield whose air corridor enemy flak has closed. */
+        val airCorridorBlocked: Boolean = false,
+        /** Version 4: replacements bought here cost this percent less, or 0. */
+        val replacementDiscount: Int = 0,
     )
 
     /** [Terms] for a ground formation of [side] on [hex] at [pos]. */
@@ -123,11 +127,14 @@ internal object LogisticsPolicy {
     ): Terms =
         if (LogisticsReserves.enabled()) {
             // Version 3: connection no longer decides whether a depot helps -- its stock does.
+            val ceiling = ceiling(map, hex, side)
             Terms(
-                ceiling(map, hex, side),
+                ceiling,
                 false,
                 SupplyPreparation.preparing(map, hex, side),
                 LogisticsReserves.emptyDepotAt(map, pos.row, pos.col, side),
+                ceiling < FACILITY_CEILING && AirSupply.corridorBlockedAt(map, hex, side),
+                if (AirSupply.enabled() && ceiling >= FACILITY_CEILING) FacilityReplacements.DISCOUNT_PERCENT else 0,
             )
         } else {
             Terms(

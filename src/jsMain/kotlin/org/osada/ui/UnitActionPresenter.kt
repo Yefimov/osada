@@ -358,6 +358,11 @@ private fun logisticsLines(context: SupplyContext): List<Pair<String, String>> {
     }
     if (context.depotCutOff) lines += "bad" to I18n.t("unit_info.supply_factor.depot_cut_off")
     if (context.depotEmpty) lines += "bad" to I18n.t("unit_info.supply_factor.depot_empty")
+    if (context.airCorridorBlocked) lines += "bad" to I18n.t("unit_info.supply_factor.air_corridor_blocked")
+    if (context.replacementDiscount > 0) {
+        lines += "good" to
+            I18n.t("unit_info.supply_factor.facility_discount", mapOf("value" to context.replacementDiscount))
+    }
     context.preparing?.let { preparing ->
         val player =
             GameHolder.instance
